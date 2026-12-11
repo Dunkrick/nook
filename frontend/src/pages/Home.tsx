@@ -138,48 +138,31 @@ export default function Home() {
         setCreationPosition(null);
     }
 
-    async function handleCommitDraftText(text: string) {
-        if (
-            !draftArtifact ||
-            !activeWorkspace ||
-            draftArtifact.type !== "TEXT"
-        ) {
-            return;
-        }
-
+    async function persistTextArtifact(text: string, position: Position) {
+        if (!activeWorkspace) return;
         setSaveError(null);
 
-    const optimisticArtifact: TextArtifact = {
-        id: -Date.now(),
+        const optimisticArtifact: TextArtifact = {
+            id: -Date.now(),
             userId: 0,
             workspaceId: activeWorkspace.id,
             type: "TEXT",
-            content: {
-                text,
-            },
+            content: { text },
             tint: defaultTint,
-            x: draftArtifact.x,
-            y: draftArtifact.y,
+            x: position.x,
+            y: position.y,
             zIndex: 0,
         };
 
-            setArtifacts((current) => [
-                ...current,
-                optimisticArtifact,
-            ]);
+        setArtifacts((current) => [...current, optimisticArtifact]);
 
-            setDraftArtifact(null);
-
-            try {
-                const savedArtifact = await createArtifact(
-                    activeWorkspace.id,
-                    {
-                    type: "TEXT",
-                    text,
-                    x: draftArtifact.x,
-                    y: draftArtifact.y,
-                }
-            );
+        try {
+            const savedArtifact = await createArtifact(activeWorkspace.id, {
+                type: "TEXT",
+                text,
+                x: position.x,
+                y: position.y,
+            });
 
             let finalArtifact = savedArtifact;
             if (defaultTint) {
@@ -204,8 +187,7 @@ export default function Home() {
         } catch (error) {
             setArtifacts((current) =>
                 current.filter(
-                    (artifact) =>
-                        artifact.id !== optimisticArtifact.id
+                    (artifact) => artifact.id !== optimisticArtifact.id
                 )
             );
             setSaveError("Couldn't save that. Please try again.");
@@ -213,6 +195,53 @@ export default function Home() {
                 setSaveError(null);
             }, 3000);
             console.error(error);
+            throw error;
+        }
+    }
+
+    async function handlePinInsightToWall(text: string) {
+        if (!activeWorkspace) return;
+        const trimmed = text.trim();
+        if (!trimmed) return;
+
+        const selected = artifacts.filter((a) =>
+            selectedArtifactIds.includes(a.id)
+        );
+        const anchor =
+            selected.length > 0
+                ? selected.reduce(
+                      (rightmost, item) =>
+                          item.x > rightmost.x ? item : rightmost,
+                      selected[0]
+                  )
+                : getWorkspaceHome(activeWorkspace);
+
+        const offset =
+            artifacts.filter(
+                (a) => a.x >= anchor.x + 260 && a.x <= anchor.x + 340
+            ).length * 32;
+        await persistTextArtifact(trimmed, {
+            x: anchor.x + 280,
+            y: anchor.y + offset,
+        });
+    }
+
+    async function handleCommitDraftText(text: string) {
+        if (
+            !draftArtifact ||
+            !activeWorkspace ||
+            draftArtifact.type !== "TEXT"
+        ) {
+            return;
+        }
+
+        const position = { x: draftArtifact.x, y: draftArtifact.y };
+        setDraftArtifact(null);
+
+        try {
+            await persistTextArtifact(text, position);
+        } catch {
+            // Error state already surfaced by persistTextArtifact
         }
     }
 
@@ -713,6 +742,7 @@ function handleEvidenceClick(artifactId: number) {
                     artifacts={artifacts}
                     onClose={handleCloseInsight}
                     onEvidenceClick={handleEvidenceClick}
+                    onPinToWall={handlePinInsightToWall}
                 />
             )}
             {saveError && (
