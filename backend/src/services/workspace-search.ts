@@ -7,6 +7,7 @@ export interface SearchFilters {
     sinceDays?: number;
     openOnly?: boolean;
     types?: ArtifactType[];
+    artifactIds?: number[];
     limit?: number;
 }
 
@@ -82,11 +83,13 @@ export function rankArtifacts(
 ): SearchHit[] {
     const queryTerms = [...new Set((filters.terms ?? []).flatMap(tokenize))];
     const typeFilter = filters.types === undefined ? null : new Set(filters.types);
+    const idFilter = filters.artifactIds === undefined ? null : new Set(filters.artifactIds);
     const since = filters.sinceDays === undefined
         ? null
         : now.getTime() - filters.sinceDays * DAY_MS;
 
     const hits = artifacts.flatMap((artifact): SearchHit[] => {
+        if (idFilter && !idFilter.has(artifact.id)) return [];
         if (typeFilter && !typeFilter.has(artifact.type)) return [];
         if (filters.openOnly && !isOpenIssue(artifact)) return [];
         if (since !== null && artifact.createdAt.getTime() < since) return [];

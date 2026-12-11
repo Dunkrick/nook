@@ -13,7 +13,7 @@ import { authenticate } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/async.js";
 import { parseWorkspaceId, validateCreateWorkspace, validateUpdateWorkspace } from "../validation/workspaces.js";
 import { validateCreateArtifact, validateUpdateArtifact } from "../validation/artifacts.js";
-import { parseAskQuestion } from "../validation/ask-request.js";
+import { parseAskRequest } from "../validation/ask-request.js";
 import { createGeminiClient } from "../llm/gemini-client.js";
 import {
     askWorkspace,
@@ -120,8 +120,11 @@ router.post(
     authenticate,
     asyncHandler(async (req, res) => {
         const workspaceId = parseWorkspaceId(req.params.workspaceId);
-        const question = parseAskQuestion(req.body);
+        const { question, mode, artifactIds } = parseAskRequest(req.body);
         const filters = filtersFromQuestion(question);
+        if (artifactIds) {
+            filters.artifactIds = artifactIds;
+        }
 
         try {
             const result = await askWorkspace(
@@ -130,6 +133,7 @@ router.post(
                 question,
                 filters,
                 createGeminiClient(),
+                mode,
             );
 
             if (result === null) {

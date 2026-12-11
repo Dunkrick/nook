@@ -227,4 +227,37 @@ describe("POST /workspaces/:workspaceId/ask", () => {
         expect(res.body.error.message).toBe("Workspace answers are temporarily unavailable. Try again shortly.");
         expect(JSON.stringify(res.body)).not.toContain("private provider response detail");
     });
+
+    it("passes deduplicated artifactIds and challenge mode prompt when provided", async () => {
+        const res = await request(app)
+            .post("/workspaces/10/ask")
+            .set(authHeader())
+            .send({
+                question: "What am I missing?",
+                mode: "challenge",
+                artifactIds: [12, 12, 15],
+            });
+
+        expect(res.status).toBe(200);
+        expect(searchWorkspace).toHaveBeenCalledWith(5, 10, {
+            terms: ["am", "missing"],
+            artifactIds: [12, 15],
+        });
+        expect(generate.mock.calls[0][0].systemInstruction).toContain("hidden assumptions");
+    });
+
+    it("returns 400 for invalid mode or artifactIds", async () => {
+        const badMode = await request(app)
+            .post("/workspaces/10/ask")
+            .set(authHeader())
+            .send({ question: "deploy?", mode: "unknown" });
+        expect(badMode.status).toBe(400);
+
+        const badIds = await request(app)
+            .post("/workspaces/10/ask")
+            .set(authHeader())
+            .send({ question: "deploy?", artifactIds: [-1] });
+        expect(badIds.status).toBe(400);
+        expect(searchWorkspace).not.toHaveBeenCalled();
+    });
 });
