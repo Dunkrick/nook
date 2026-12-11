@@ -26,6 +26,7 @@ textarea:focus-visible {
 .nook-button--quiet {
   border-color: color-mix(in srgb, var(--border-strong) 14%, transparent);
   background: color-mix(in srgb, var(--color-artifact) 66%, transparent);
+  color: var(--text-primary);
 }
 
 .nook-button--quiet:hover { background: var(--color-artifact); }

@@ -170,7 +170,7 @@
   font: inherit;
 }
 
-.nook-first-workspace button {
+.nook-first-workspace form button {
   min-height: 48px;
   margin-top: var(--space-2);
   padding: 0 var(--space-5);
@@ -187,16 +187,16 @@
     box-shadow var(--motion-lift);
 }
 
-.nook-first-workspace button:hover {
+.nook-first-workspace form button:hover {
   transform: translateY(-1px);
   box-shadow: 0 5px 0 var(--text-heading);
 }
 
-.nook-first-workspace button:active {
+.nook-first-workspace form button:active {
   transform: translateY(0);
 }
 
-.nook-first-workspace button:disabled {
+.nook-first-workspace form button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
   transform: none;
