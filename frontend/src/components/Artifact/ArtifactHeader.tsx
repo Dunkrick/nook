@@ -3,12 +3,14 @@ import ArtifactActions from "./ArtifactActions";
 interface ArtifactHeaderProps {
     index: number;
     onEdit?: () => void;
+    onBranch?: () => void;
     onDelete: () => void;
 }
 
 export default function ArtifactHeader({
     index,
     onEdit,
+    onBranch,
     onDelete,
 }: ArtifactHeaderProps) {
     return (
@@ -19,6 +21,7 @@ export default function ArtifactHeader({
 
             <ArtifactActions
                 onEdit={onEdit}
+                onBranch={onBranch}
                 onDelete={onDelete}
             />
         </div>

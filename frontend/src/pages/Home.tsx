@@ -95,6 +95,23 @@ export default function Home() {
         setCreationPosition(position);
     }
 
+    function handleBranchArtifact(artifact: Artifact) {
+        setCreationPosition(null);
+        setEditingArtifactId(null);
+
+        const offset =
+            artifacts.filter(
+                (a) => a.x >= artifact.x + 260 && a.x <= artifact.x + 340
+            ).length * 32;
+
+        setDraftArtifact({
+            type: "TEXT",
+            text: "",
+            x: artifact.x + 280,
+            y: artifact.y + offset,
+        });
+    }
+
     function handleEditingArtifactChange(
         artifactId: number | null
     ) {
@@ -706,6 +723,7 @@ function handleEvidenceClick(artifactId: number) {
                                 onUpdate={handleUpdateArtifact}
                                 onDelete={handleDeleteArtifact}
                                 onCreate={handleCreateDraft}
+                                onBranch={handleBranchArtifact}
 
                                 onSelectArtifactType={handleSelectArtifactType}
                                 onCancelCreation={handleCancelCreation}

@@ -17,6 +17,7 @@ interface ArtifactViewProps {
     interaction: ReturnType<typeof useArtifactInteraction>;
     isSelected: boolean;
     onUpdate: (id: number, update: ArtifactUpdate) => Promise<void>;
+    onBranch?: () => void;
     onDelete: () => void;
 
     style?: React.CSSProperties & {
@@ -30,6 +31,7 @@ export default function ArtifactView({
     interaction,
     isSelected,
     onUpdate,
+    onBranch,
     onDelete,
     style,
 }: ArtifactViewProps) {
@@ -92,6 +94,7 @@ export default function ArtifactView({
                                 ? editing.startEditing
                                 : undefined
                         }
+                        onBranch={onBranch}
                         onDelete={onDelete}
                     />
                     {artifact.type === "TEXT" && (

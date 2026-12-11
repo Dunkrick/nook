@@ -17,6 +17,7 @@ interface WallProps {
   onCancelCreation: () => void;
 
   onCreate: (position: Position) => void;
+  onBranch?: (artifact: Artifact) => void;
   onUpdate: (id: number, update: ArtifactUpdate) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
 
@@ -41,6 +42,7 @@ export default function Wall({
     onUpdate, 
     onDelete, 
     onCreate, 
+    onBranch, 
     onCommitDraftText,
     onCommitDraftLink,
     onCommitDraftPolaroid,
@@ -120,6 +122,7 @@ function handlePointerDown(
             index={index}
             onUpdate={onUpdate}
             onDelete={onDelete}
+            onBranch={onBranch}
             
             isSelected={selectedArtifactIds.includes(artifact.id)}
             onToggleSelection={() => onToggleArtifactSelection(artifact.id)}
