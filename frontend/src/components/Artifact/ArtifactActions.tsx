@@ -1,10 +1,12 @@
 interface ArtifactActionsProps {
     onEdit?: () => void;
+    onBranch?: () => void;
     onDelete: () => void;
 }
 
 export default function ArtifactActions({
     onEdit,
+    onBranch,
     onDelete,
 }: ArtifactActionsProps) {
     return (
@@ -12,6 +14,22 @@ export default function ArtifactActions({
             className="nook-artifact__actions"
             onClick={(e) => e.stopPropagation()}
         >
+            {onBranch && (
+                <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onBranch();
+                    }}
+                    className="nook-artifact__action"
+                    aria-label="Branch thought"
+                    title="Branch thought"
+                >
+                    ↳
+                </button>
+            )}
+
             {onEdit && (
                 <button
                     type="button"

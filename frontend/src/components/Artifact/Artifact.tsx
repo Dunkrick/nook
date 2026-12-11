@@ -16,6 +16,10 @@ interface ArtifactProps {
         id: number
     ) => Promise<void>;
 
+    onBranch?: (
+        artifact: Artifact
+    ) => void;
+
     style?: React.CSSProperties & {
         [key: `--${string}`]:
             string | number;
@@ -28,7 +32,7 @@ interface ArtifactProps {
     onEditingChange: (isEditing: boolean) => void;
 }
 
-export default function ArtifactComponent({ artifact, index, onUpdate, onDelete, style, isSelected, isEditing, onToggleSelection, onEditingChange }: ArtifactProps) {
+export default function ArtifactComponent({ artifact, index, onUpdate, onDelete, onBranch, style, isSelected, isEditing, onToggleSelection, onEditingChange }: ArtifactProps) {
     const interaction =
         useArtifactInteraction({
             artifact,
@@ -47,6 +51,7 @@ export default function ArtifactComponent({ artifact, index, onUpdate, onDelete,
             isSelected={isSelected}
             style={style}
             onUpdate={onUpdate}
+            onBranch={onBranch ? () => onBranch(artifact) : undefined}
             onDelete={() => onDelete(artifact.id)}
         />
     );
