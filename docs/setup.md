@@ -65,6 +65,11 @@ AWS_REGION=ap-south-1
 AWS_ACCESS_KEY_ID=your-aws-access-key
 AWS_SECRET_ACCESS_KEY=your-aws-secret-key
 
+# Optional Gemini API configuration for Ask your workspace
+API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-3.6-flash
+LLM_TIMEOUT_MS=15000
+
 RABBITMQ_URL=amqp://guest:guest@localhost:5672
 
 GITHUB_WEBHOOK_SECRET=your-local-webhook-secret
@@ -90,6 +95,9 @@ Required and optional backend variables:
 | `AWS_REGION`            | AWS region (e.g. `ap-south-1`)                    |
 | `AWS_ACCESS_KEY_ID`     | AWS IAM access key ID                             |
 | `AWS_SECRET_ACCESS_KEY` | AWS IAM secret access key                         |
+| `API_KEY`               | Optional; Gemini API key for Ask your workspace   |
+| `GEMINI_MODEL`          | Optional; Gemini model (default `gemini-3.6-flash`) |
+| `LLM_TIMEOUT_MS`        | Optional; LLM request timeout in ms (`15000`)     |
 | `RABBITMQ_URL`          | RabbitMQ connection string                        |
 | `GITHUB_WEBHOOK_SECRET` | Secret used to verify GitHub webhook signatures   |
 | `GOOGLE_CLIENT_ID`      | Optional; Google OAuth 2.0 client ID              |
@@ -233,7 +241,8 @@ Frontend:
 
 ```bash
 cd frontend
-npm test
+npm run lint
+npm test -- --run
 ```
 
 Backend:
@@ -247,6 +256,13 @@ Backend type checking:
 
 ```bash
 npm run typecheck
+```
+
+Optional AI verification & evaluation (in `backend/`):
+
+```bash
+npm run verify:gemini
+npm run eval:ai
 ```
 
 ---

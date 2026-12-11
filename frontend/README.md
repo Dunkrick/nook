@@ -23,7 +23,20 @@ Key design principles (v2):
 
 ## Architecture
 
-- `src/pages`: Page-level route components.
-- `src/components`: Reusable UI elements (e.g., `AuthForm`).
+- `src/pages`: Page-level route components (`Home`, `AuthCallback`).
+- `src/components`: UI elements (`Viewport`, `World`, `Wall`, `Artifact/`, `InsightPanel`, `WorkspaceSwitcher`, `FloatingToolbar`, `SelectionToolbar`, `AuthForm`, etc.).
+- `src/context`: React contexts (`CameraProvider`, `CameraContext`).
+- `src/hooks`: Interaction and camera hooks (`useArtifactDrag`, `useArtifactEditing`, `useCanvasCamera`, `useCamera`).
+- `src/router`: React Router configuration.
 - `src/services`: API handlers bridging the React UI and Express backend.
-- `src/lib`: Core utilities (e.g., `storage.ts` for JWT).
+- `src/types`: TypeScript interfaces for artifacts, auth, and insights.
+- `src/lib`: Core utilities (e.g., `canvas.ts`, `workspace.ts`, `tints.ts`, `storage.ts`).
+
+## Scripts
+
+```bash
+npm run dev          # Start Vite dev server
+npm run lint         # Run ESLint
+npm test -- --run    # Run Vitest suite
+npm run build        # Typecheck and build for production
+```

@@ -33,12 +33,13 @@ Instead of forcing ideas into folders, documents, or rigid workflows, Nook lets 
 
 ### Spatial workspace
 
-- Workspace-based artifact model
+- Workspace-based artifact model with multi-workspace switching, creation, and renaming (`WorkspaceSwitcher`)
 - Text, link, Polaroid (with captions), and GitHub Issue artifacts
 - Type-specific paper stocks (`--stock-text`, `--stock-link`, `--stock-photo`, `--stock-issue`)
 - User-selectable paper tint customization palette with accessible swatches
 - Physical micro-interactions: lift on hover, hold on drag, and tactile settle on drop
 - Distinct typographic voices (serif for thoughts, mono for metadata, handwriting for polaroid captions)
+- Infinite pan-and-zoom canvas (`Viewport`, `World`, `CameraProvider`) with cluster-aware initial framing
 - Free positioning with persisted `x` / `y` coordinates
 - Draft artifact creation
 - Drag and reposition artifacts
@@ -65,7 +66,7 @@ Instead of forcing ideas into folders, documents, or rigid workflows, Nook lets 
 - Frontend component tests with Vitest
 - Backend tests, type checking, and production builds in CI
 - Dockerized backend
-- AWS EC2 / Docker deployment through GitHub Actions
+- AWS EC2 / Docker Compose deployment through GitHub Actions
 
 ---
 
@@ -174,11 +175,14 @@ The database schema lives in `backend/prisma/schema.prisma`.
 - `GET /auth/github`
 - `GET /auth/github/callback`
 
+(Also mounted under `/api/auth/*`.)
+
 ### Workspaces
 
 - `GET /workspaces`
 - `GET /workspaces/:id`
 - `POST /workspaces`
+- `PATCH /workspaces/:id`
 - `GET /workspaces/:workspaceId/artifacts`
 - `POST /workspaces/:workspaceId/artifacts`
 - `PATCH /workspaces/:workspaceId/artifacts/:id`
@@ -230,12 +234,14 @@ The image endpoint returns JSON containing a signed URL rather than redirecting 
 
 ### Backend
 
-- Express
+- Express 5
 - TypeScript
 - Prisma ORM
 - PostgreSQL
 - JWT authentication
 - Multer
+- Gemini (`@google/genai`) for Ask your workspace
+- RabbitMQ (`amqplib`) for async GitHub webhook processing
 - AWS S3 client (`@aws-sdk/client-s3`)
 - Local storage adapter
 - Vitest
@@ -257,32 +263,48 @@ The image endpoint returns JSON containing a signed URL rather than redirecting 
 nook/
 ├── frontend/
 │   ├── src/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── types/
+│   │   ├── assets/        # Design tokens, styles, fonts, icons, logos
+│   │   ├── components/    # Canvas, Artifact/, InsightPanel, WorkspaceSwitcher, etc.
+│   │   ├── context/       # CameraProvider / CameraContext
+│   │   ├── hooks/         # Drag, editing, and camera hooks
+│   │   ├── lib/           # Canvas math, rotation, storage, tints, workspace helpers
+│   │   ├── pages/         # Home, AuthCallback
+│   │   ├── router/        # React Router configuration
+│   │   ├── services/      # HTTP client, auth, uploads, workspaces
+│   │   └── types/         # Artifact, auth, and insight types
 │   ├── public/
 │   └── package.json
 │
 ├── backend/
 │   ├── src/
-│   │   ├── domain/
-│   │   ├── middleware/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── storage/
-│   │   └── types/
-│   ├── prisma/
+│   │   ├── ai-eval/       # Manual 10-fixture evaluation harness for Ask
+│   │   ├── config/        # Environment parsing and validation
+│   │   ├── domain/        # Core artifact domain types
+│   │   ├── lib/           # Error types, GitHub webhook & placement helpers
+│   │   ├── llm/           # Gemini client & prompt builders
+│   │   ├── mappers/       # Prisma-to-domain mappers
+│   │   ├── middleware/    # Auth, async wrapper, webhook signature verification
+│   │   ├── queue/         # RabbitMQ connection, producer, and GitHub worker
+│   │   ├── routes/        # Auth, workspaces, artifacts, uploads, webhooks
+│   │   ├── services/      # Business logic, Ask, search, OAuth, GitHub sync
+│   │   ├── storage/       # ObjectStorage (AWS S3, LocalStorage)
+│   │   ├── types/         # Request/domain input types
+│   │   └── validation/    # Request & response validators
+│   ├── prisma/            # Schema and migrations
+│   ├── scripts/           # Backfill & Gemini verification scripts
 │   ├── Dockerfile
+│   ├── docker-compose.aws.yml
 │   └── package.json
 │
 ├── docs/
-│   ├── adr/
-│   ├── design-system/
-│   ├── brand/
-│   ├── setup.md
-│   └── deployment.md
+│   ├── adr/               # Architecture Decision Records
+│   ├── brand/             # Brand foundation and interaction principles
+│   ├── design-system/     # Design system & interaction specs
+│   ├── integrations/      # GitHub integration guide
+│   ├── learning/          # Ask workspace learning notes
+│   ├── aws-setup.md
+│   ├── deployment.md
+│   └── setup.md
 │
 ├── CHANGELOG.md
 ├── package.json
@@ -318,7 +340,8 @@ Frontend:
 
 ```bash
 cd frontend
-npm test
+npm run lint
+npm test -- --run
 npm run build
 ```
 

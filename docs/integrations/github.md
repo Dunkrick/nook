@@ -483,54 +483,40 @@ open
 
 # Production Infrastructure
 
-The production runtime is:
+The production runtime runs via Docker Compose on AWS EC2 (see [ADR-0015](../adr/0015-aws-migration.md) and [`docs/deployment.md`](../deployment.md)):
 
 ```text
 GitHub
   ↓
-Cloud Run API
+AWS EC2 API (nook-backend)
   ↓
-CloudAMQP / RabbitMQ
+RabbitMQ container (nook-rabbitmq)
   ↓
-Cloud Run Worker Pool
+AWS EC2 Worker (nook-github-worker)
   ↓
-Neon PostgreSQL
+PostgreSQL (Neon / AWS RDS)
 ```
 
-The API runs as:
-
-```text
-Cloud Run service: nook-backend
-Region: asia-south1
-```
-
-The worker runs as:
-
-```text
-Cloud Run Worker Pool: nook-github-worker
-Region: asia-south1
-```
-
-Both runtimes use the same immutable container image.
+Both `nook-backend` (`node dist/server.js`) and `nook-github-worker` (`node dist/queue/github-worker.js`) use the same container image built from `backend/Dockerfile`.
 
 ---
 
 # Production Secrets
 
-Runtime secrets are stored in Google Secret Manager:
+Runtime environment variables are supplied via `.env` on the EC2 host and passed to both services in `backend/docker-compose.aws.yml`:
 
 ```text
-nook-database-url
-nook-jwt-secret
-nook-rabbitmq-url
-nook-github-webhook-secret
-```
-
-Non-secret configuration remains environment configuration:
-
-```text
+DATABASE_URL
+JWT_SECRET
+RABBITMQ_URL
+GITHUB_WEBHOOK_SECRET
 FRONTEND_URL
-GCS_BUCKET_NAME
+BACKEND_URL
+STORAGE_PROVIDER
+S3_BUCKET_NAME
+AWS_REGION
+AWS_ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY
 ```
 
 Secrets are injected into both the API and worker runtime.
@@ -546,20 +532,20 @@ HTTP authentication failure
         ↓
 reject request
 
-RabbitMQ processing failure
+Permanent / domain failure (PermanentGithubEventError)
         ↓
-retry
+DLQ (immediate, no retry)
 
-Repeated processing failure
+Transient processing failure
         ↓
-DLQ
+retry (up to 3 attempts) → DLQ
 
 Successful database transaction
         ↓
 ACK
 ```
 
-A future refinement should distinguish transient failures from permanent/domain failures so that errors such as an unmapped repository do not unnecessarily consume all retry attempts.
+Permanent failures (such as an unmapped repository or invalid issue payload) throw `PermanentGithubEventError` and route directly to `github-events-dlq` without consuming retry attempts.
 
 ---
 
