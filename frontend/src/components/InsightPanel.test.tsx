@@ -27,7 +27,11 @@ const result = {
     unresolvedItems: ["nook/app#12: Add production monitoring"],
 };
 
-function renderPanel(onClose = vi.fn(), onEvidenceClick = vi.fn()) {
+function renderPanel(
+    onClose = vi.fn(),
+    onEvidenceClick = vi.fn(),
+    onPinToWall?: (text: string) => Promise<void> | void,
+) {
     return render(
         <CameraProvider>
             <InsightPanel
@@ -36,6 +40,7 @@ function renderPanel(onClose = vi.fn(), onEvidenceClick = vi.fn()) {
                 artifacts={[selectedArtifact]}
                 onClose={onClose}
                 onEvidenceClick={onEvidenceClick}
+                onPinToWall={onPinToWall}
             />
         </CameraProvider>,
     );
@@ -83,5 +88,29 @@ describe("InsightPanel", () => {
             </CameraProvider>,
         );
         expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+    });
+
+    it("pins answer and key points to the wall when requested", async () => {
+        vi.mocked(askWorkspace).mockResolvedValue(result);
+        const onPinToWall = vi.fn().mockResolvedValue(undefined);
+        renderPanel(vi.fn(), vi.fn(), onPinToWall);
+
+        fireEvent.change(screen.getByRole("textbox", { name: "Your question" }), {
+            target: { value: "What happened with launch?" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+
+        expect(await screen.findByText("Staging deploy completed.")).toBeInTheDocument();
+
+        const pinButtons = screen.getAllByRole("button", { name: "Pin to wall" });
+        expect(pinButtons).toHaveLength(2);
+
+        fireEvent.click(pinButtons[0]);
+        await waitFor(() => expect(onPinToWall).toHaveBeenCalledWith("Staging deploy completed."));
+
+        fireEvent.click(pinButtons[1]);
+        await waitFor(() => expect(onPinToWall).toHaveBeenCalledWith("Deploy: Staging is live."));
+
+        expect(screen.getAllByRole("button", { name: "Pinned" })).toHaveLength(2);
     });
 });

@@ -10,6 +10,7 @@ interface InsightPanelProps {
     artifacts: Artifact[];
     onClose: () => void;
     onEvidenceClick: (artifactId: number) => void;
+    onPinToWall?: (text: string) => Promise<void> | void;
 }
 
 export default function InsightPanel({
@@ -18,12 +19,15 @@ export default function InsightPanel({
     artifacts,
     onClose,
     onEvidenceClick,
+    onPinToWall,
 }: InsightPanelProps) {
     const camera = useCanvasCamera();
     const [question, setQuestion] = useState("");
     const [answer, setAnswer] = useState<AskWorkspaceResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [pinnedKeys, setPinnedKeys] = useState<Set<string>>(() => new Set());
+    const [pinningKey, setPinningKey] = useState<string | null>(null);
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -33,12 +37,26 @@ export default function InsightPanel({
         setIsLoading(true);
         setError(null);
         setAnswer(null);
+        setPinnedKeys(new Set());
         try {
             setAnswer(await askWorkspace(workspaceId, trimmedQuestion));
         } catch (requestError) {
             setError(requestError instanceof Error ? requestError.message : "Could not get an answer. Try again.");
         } finally {
             setIsLoading(false);
+        }
+    }
+
+    async function handlePin(key: string, text: string) {
+        if (!onPinToWall || pinnedKeys.has(key) || pinningKey !== null) return;
+        setPinningKey(key);
+        try {
+            await onPinToWall(text);
+            setPinnedKeys((current) => new Set(current).add(key));
+        } catch {
+            // Save error is surfaced by parent
+        } finally {
+            setPinningKey(null);
         }
     }
 
@@ -93,15 +111,42 @@ export default function InsightPanel({
             {answer && (
                 <div className="nook-ask-result" aria-live="polite">
                     <section>
-                        <h3>Answer</h3>
+                        <div className="nook-ask-section-header">
+                            <h3>Answer</h3>
+                            {onPinToWall && (
+                                <button
+                                    type="button"
+                                    className="nook-ask-pin"
+                                    disabled={pinnedKeys.has("answer") || pinningKey !== null}
+                                    onClick={() => handlePin("answer", answer.answer)}
+                                >
+                                    {pinnedKeys.has("answer") ? "Pinned" : pinningKey === "answer" ? "Pinning…" : "Pin to wall"}
+                                </button>
+                            )}
+                        </div>
                         <p>{answer.answer}</p>
                     </section>
                     {answer.keyPoints.length > 0 && (
                         <section>
                             <h3>Key points</h3>
-                            <ul>{answer.keyPoints.map((point, index) => (
-                                <li key={`${point.title}-${index}`}><strong>{point.title}</strong>: {point.summary}</li>
-                            ))}</ul>
+                            <ul>{answer.keyPoints.map((point, index) => {
+                                const key = `keyPoint-${index}`;
+                                return (
+                                    <li key={`${point.title}-${index}`} className="nook-ask-keypoint">
+                                        <span><strong>{point.title}</strong>: {point.summary}</span>
+                                        {onPinToWall && (
+                                            <button
+                                                type="button"
+                                                className="nook-ask-pin"
+                                                disabled={pinnedKeys.has(key) || pinningKey !== null}
+                                                onClick={() => handlePin(key, `${point.title}: ${point.summary}`)}
+                                            >
+                                                {pinnedKeys.has(key) ? "Pinned" : pinningKey === key ? "Pinning…" : "Pin to wall"}
+                                            </button>
+                                        )}
+                                    </li>
+                                );
+                            })}</ul>
                         </section>
                     )}
                     {answer.evidence.length > 0 && (
