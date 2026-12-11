@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { CAPTION_MAX_LENGTH } from "../components/Artifact/PolaroidArtifactBody";
 import type { Position } from "../types/artifacts";
 import { toRenderPosition } from "../lib/workspace";
 import { uploadImage } from "../services/uploads";
+import { isAuthenticated } from "../services/auth";
 
 interface PolaroidDraftProps {
     position: Position;
@@ -110,30 +112,51 @@ export default function PolaroidDraft({
                     Add a photo
                 </p>
 
-                <input
-                    autoFocus
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleFileChange}
-                    onKeyDown={handleKeyDown}
-                    disabled={isLoading}
-                />
+                {!isAuthenticated() ? (
+                    <>
+                        <p className="nook-polaroid-draft__error">
+                            Sign in or create a free Nook to upload Polaroids.
+                        </p>
+                        <div className="nook-polaroid-draft__actions">
+                            <Link to="/register" className="nook-button">
+                                Create Nook
+                            </Link>
+                            <Link to="/login" className="nook-button nook-button--quiet">
+                                Sign in
+                            </Link>
+                            <button type="button" onClick={onCancel}>
+                                Cancel
+                            </button>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <input
+                            autoFocus
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handleFileChange}
+                            onKeyDown={handleKeyDown}
+                            disabled={isLoading}
+                        />
 
-                {fileError && (
-                    <p className="nook-polaroid-draft__error" role="alert">
-                        {fileError}
-                    </p>
+                        {fileError && (
+                            <p className="nook-polaroid-draft__error" role="alert">
+                                {fileError}
+                            </p>
+                        )}
+
+                        <div className="nook-polaroid-draft__actions">
+                            <button
+                                type="button"
+                                onClick={onCancel}
+                                disabled={isLoading}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </>
                 )}
-
-                <div className="nook-polaroid-draft__actions">
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        disabled={isLoading}
-                    >
-                        Cancel
-                    </button>
-                </div>
             </div>
         );
     }

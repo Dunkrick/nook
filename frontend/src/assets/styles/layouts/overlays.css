@@ -194,6 +194,26 @@
     color: var(--surface-paper);
 }
 
+.nook-ask-auth-gate {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: var(--line-ink);
+    background: var(--surface-paper);
+}
+
+.nook-ask-auth-gate__actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.nook-first-workspace__signin {
+    margin-top: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
 .nook-ask-section-header {
     display: flex;
     align-items: center;

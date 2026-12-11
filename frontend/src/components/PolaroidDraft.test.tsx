@@ -1,14 +1,20 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import PolaroidDraft from "./PolaroidDraft";
 import { CAPTION_MAX_LENGTH } from "./Artifact/PolaroidArtifactBody";
 
-const { uploadImage } = vi.hoisted(() => ({
+const { uploadImage, isAuthenticated } = vi.hoisted(() => ({
     uploadImage: vi.fn(),
+    isAuthenticated: vi.fn(() => true),
 }));
 
 vi.mock("../services/uploads", () => ({
     uploadImage,
+}));
+
+vi.mock("../services/auth", () => ({
+    isAuthenticated,
 }));
 
 beforeAll(() => {
@@ -141,5 +147,22 @@ describe("PolaroidDraft", () => {
         );
         expect(onCommit).not.toHaveBeenCalled();
         expect(screen.getByLabelText("Polaroid caption")).toBeInTheDocument();
+    });
+
+    it("gates photo upload behind sign-in when unauthenticated", () => {
+        isAuthenticated.mockReturnValueOnce(false);
+        const { container } = render(
+            <MemoryRouter>
+                <PolaroidDraft
+                    position={{ x: 10, y: 20 }}
+                    onCommit={vi.fn()}
+                    onCancel={vi.fn()}
+                />
+            </MemoryRouter>,
+        );
+
+        expect(container.querySelector('input[type="file"]')).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Create Nook" })).toHaveAttribute("href", "/register");
+        expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
     });
 });

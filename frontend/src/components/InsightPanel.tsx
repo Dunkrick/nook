@@ -9,6 +9,9 @@ interface InsightPanelProps {
     selectedCount: number;
     selectedArtifactIds?: number[];
     artifacts: Artifact[];
+    isGuest?: boolean;
+    onSignIn?: () => void;
+    onRegister?: () => void;
     onClose: () => void;
     onEvidenceClick: (artifactId: number) => void;
     onPinToWall?: (text: string) => Promise<void> | void;
@@ -19,6 +22,9 @@ export default function InsightPanel({
     selectedCount,
     selectedArtifactIds,
     artifacts,
+    isGuest,
+    onSignIn,
+    onRegister,
     onClose,
     onEvidenceClick,
     onPinToWall,
@@ -98,11 +104,31 @@ export default function InsightPanel({
                 </button>
             </header>
 
-            <p className="nook-insight-panel__working-hint">
-                {scope === "selected" && hasScopedIds
-                    ? `Using ${selectedCount} selected artifact${selectedCount === 1 ? "" : "s"}.`
-                    : "Searching the whole workspace."}
-            </p>
+            {isGuest ? (
+                <div className="nook-ask-auth-gate" role="region" aria-label="Sign in required">
+                    <p>
+                        Sign in or create a free Nook to ask AI about your thoughts and save your workspace.
+                    </p>
+                    <div className="nook-ask-auth-gate__actions">
+                        {onRegister && (
+                            <button type="button" className="nook-button" onClick={onRegister}>
+                                Create Nook
+                            </button>
+                        )}
+                        {onSignIn && (
+                            <button type="button" className="nook-button nook-button--quiet" onClick={onSignIn}>
+                                Sign in
+                            </button>
+                        )}
+                    </div>
+                </div>
+            ) : (
+                <>
+                    <p className="nook-insight-panel__working-hint">
+                        {scope === "selected" && hasScopedIds
+                            ? `Using ${selectedCount} selected artifact${selectedCount === 1 ? "" : "s"}.`
+                            : "Searching the whole workspace."}
+                    </p>
 
             <div className="nook-ask-controls">
                 <div className="nook-ask-toggle" role="group" aria-label="Thinking mode">
@@ -166,7 +192,7 @@ export default function InsightPanel({
             {!isLoading && !error && !answer && (
                 <p className="nook-ask-status">Ask a question to see an answer and its evidence.</p>
             )}
-            {answer && (
+            {!isGuest && answer && (
                 <div className="nook-ask-result" aria-live="polite">
                     <section>
                         <div className="nook-ask-section-header">
@@ -230,6 +256,8 @@ export default function InsightPanel({
                         </section>
                     )}
                 </div>
+            )}
+                </>
             )}
         </aside>
     );

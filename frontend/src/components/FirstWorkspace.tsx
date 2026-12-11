@@ -2,11 +2,15 @@ import { useState } from "react";
 
 interface FirstWorkspaceProps {
     userName: string;
+    isGuest?: boolean;
+    onSignIn?: () => void;
     onCreate: (name: string) => Promise<void>;
 }
 
 export default function FirstWorkspace({
     userName,
+    isGuest,
+    onSignIn,
     onCreate,
 }: FirstWorkspaceProps) {
     const [name, setName] = useState("Personal");
@@ -35,7 +39,7 @@ export default function FirstWorkspace({
                     YOUR FIRST SPACE
                 </p>
 
-                <h1>Welcome, {userName}.</h1>
+                <h1>{isGuest ? "Welcome." : `Welcome, ${userName}.`}</h1>
 
                 <p className="nook-first-workspace__headline">
                     Give your thoughts somewhere to land.
@@ -68,6 +72,19 @@ export default function FirstWorkspace({
                             : "Create workspace"}
                     </button>
                 </form>
+
+                {isGuest && onSignIn && (
+                    <p className="nook-first-workspace__signin">
+                        Already have a Nook?{" "}
+                        <button
+                            type="button"
+                            className="nook-button nook-button--quiet"
+                            onClick={onSignIn}
+                        >
+                            Sign in
+                        </button>
+                    </p>
+                )}
             </div>
         </section>
     );
