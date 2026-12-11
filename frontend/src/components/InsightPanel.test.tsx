@@ -31,12 +31,14 @@ function renderPanel(
     onClose = vi.fn(),
     onEvidenceClick = vi.fn(),
     onPinToWall?: (text: string) => Promise<void> | void,
+    selectedArtifactIds?: number[],
 ) {
     return render(
         <CameraProvider>
             <InsightPanel
                 workspaceId={3}
                 selectedCount={1}
+                selectedArtifactIds={selectedArtifactIds}
                 artifacts={[selectedArtifact]}
                 onClose={onClose}
                 onEvidenceClick={onEvidenceClick}
@@ -57,7 +59,7 @@ describe("InsightPanel", () => {
             target: { value: "What happened with launch?" },
         });
         expect(askWorkspace).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+        fireEvent.click(screen.getAllByRole("button", { name: "Ask" })[1]);
 
         await waitFor(() => expect(askWorkspace).toHaveBeenCalledWith(3, "What happened with launch?"));
         expect(await screen.findByText("Staging deploy completed.")).toBeInTheDocument();
@@ -74,7 +76,7 @@ describe("InsightPanel", () => {
         fireEvent.change(screen.getByRole("textbox", { name: "Your question" }), {
             target: { value: "Anything unfinished?" },
         });
-        fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+        fireEvent.click(screen.getAllByRole("button", { name: "Ask" })[1]);
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Workspace answers are not configured.");
         fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -87,7 +89,7 @@ describe("InsightPanel", () => {
                 <InsightPanel workspaceId={3} selectedCount={0} artifacts={[]} onClose={vi.fn()} onEvidenceClick={vi.fn()} />
             </CameraProvider>,
         );
-        expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+        expect(screen.getAllByRole("button", { name: "Ask" })[1]).toBeDisabled();
     });
 
     it("pins answer and key points to the wall when requested", async () => {
@@ -98,7 +100,7 @@ describe("InsightPanel", () => {
         fireEvent.change(screen.getByRole("textbox", { name: "Your question" }), {
             target: { value: "What happened with launch?" },
         });
-        fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+        fireEvent.click(screen.getAllByRole("button", { name: "Ask" })[1]);
 
         expect(await screen.findByText("Staging deploy completed.")).toBeInTheDocument();
 
@@ -112,5 +114,32 @@ describe("InsightPanel", () => {
         await waitFor(() => expect(onPinToWall).toHaveBeenCalledWith("Deploy: Staging is live."));
 
         expect(screen.getAllByRole("button", { name: "Pinned" })).toHaveLength(2);
+    });
+
+    it("supports Challenge mode and Selected vs All evidence scope", async () => {
+        vi.mocked(askWorkspace).mockResolvedValue(result);
+        renderPanel(vi.fn(), vi.fn(), undefined, [7]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Challenge" }));
+        fireEvent.change(screen.getByRole("textbox", { name: "Your question" }), {
+            target: { value: "What assumptions am I making?" },
+        });
+        fireEvent.click(screen.getAllByRole("button", { name: "Challenge" })[1]);
+
+        await waitFor(() =>
+            expect(askWorkspace).toHaveBeenCalledWith(3, "What assumptions am I making?", {
+                mode: "challenge",
+                artifactIds: [7],
+            }),
+        );
+
+        fireEvent.click(screen.getByRole("button", { name: "All" }));
+        fireEvent.click(screen.getAllByRole("button", { name: "Challenge" })[1]);
+
+        await waitFor(() =>
+            expect(askWorkspace).toHaveBeenLastCalledWith(3, "What assumptions am I making?", {
+                mode: "challenge",
+            }),
+        );
     });
 });

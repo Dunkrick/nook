@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { askWorkspace, type AskWorkspaceResponse } from "../services/workspaces";
+import { askWorkspace, type AskMode, type AskWorkspaceResponse } from "../services/workspaces";
 import type { Artifact } from "../types/artifacts";
 import { useCanvasCamera } from "../hooks/useCanvasCamera";
 import { toRenderPosition } from "../lib/workspace";
@@ -7,6 +7,7 @@ import { toRenderPosition } from "../lib/workspace";
 interface InsightPanelProps {
     workspaceId: number;
     selectedCount: number;
+    selectedArtifactIds?: number[];
     artifacts: Artifact[];
     onClose: () => void;
     onEvidenceClick: (artifactId: number) => void;
@@ -16,6 +17,7 @@ interface InsightPanelProps {
 export default function InsightPanel({
     workspaceId,
     selectedCount,
+    selectedArtifactIds,
     artifacts,
     onClose,
     onEvidenceClick,
@@ -23,11 +25,16 @@ export default function InsightPanel({
 }: InsightPanelProps) {
     const camera = useCanvasCamera();
     const [question, setQuestion] = useState("");
+    const [mode, setMode] = useState<AskMode>("ask");
+    const [scope, setScope] = useState<"selected" | "workspace">("selected");
     const [answer, setAnswer] = useState<AskWorkspaceResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [pinnedKeys, setPinnedKeys] = useState<Set<string>>(() => new Set());
     const [pinningKey, setPinningKey] = useState<string | null>(null);
+
+    const hasScopedIds = Boolean(selectedArtifactIds && selectedArtifactIds.length > 0);
+    const scopedArtifactIds = hasScopedIds && scope === "selected" ? selectedArtifactIds : undefined;
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -39,7 +46,15 @@ export default function InsightPanel({
         setAnswer(null);
         setPinnedKeys(new Set());
         try {
-            setAnswer(await askWorkspace(workspaceId, trimmedQuestion));
+            const options =
+                mode === "challenge" || scopedArtifactIds
+                    ? { mode, ...(scopedArtifactIds ? { artifactIds: scopedArtifactIds } : {}) }
+                    : undefined;
+            setAnswer(
+                options
+                    ? await askWorkspace(workspaceId, trimmedQuestion, options)
+                    : await askWorkspace(workspaceId, trimmedQuestion)
+            );
         } catch (requestError) {
             setError(requestError instanceof Error ? requestError.message : "Could not get an answer. Try again.");
         } finally {
@@ -84,8 +99,47 @@ export default function InsightPanel({
             </header>
 
             <p className="nook-insight-panel__working-hint">
-                Ask about {selectedCount} selected artifact{selectedCount === 1 ? "" : "s"}. The answer uses workspace evidence.
+                {scope === "selected" && hasScopedIds
+                    ? `Using ${selectedCount} selected artifact${selectedCount === 1 ? "" : "s"}.`
+                    : "Searching the whole workspace."}
             </p>
+
+            <div className="nook-ask-controls">
+                <div className="nook-ask-toggle" role="group" aria-label="Thinking mode">
+                    <button
+                        type="button"
+                        aria-pressed={mode === "ask"}
+                        onClick={() => setMode("ask")}
+                    >
+                        Ask
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={mode === "challenge"}
+                        onClick={() => setMode("challenge")}
+                    >
+                        Challenge
+                    </button>
+                </div>
+                {hasScopedIds && (
+                    <div className="nook-ask-toggle" role="group" aria-label="Evidence scope">
+                        <button
+                            type="button"
+                            aria-pressed={scope === "selected"}
+                            onClick={() => setScope("selected")}
+                        >
+                            Selected
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={scope === "workspace"}
+                            onClick={() => setScope("workspace")}
+                        >
+                            All
+                        </button>
+                    </div>
+                )}
+            </div>
 
             <form className="nook-ask-form" onSubmit={handleSubmit}>
                 <label htmlFor="nook-ask-question">Your question</label>
@@ -95,11 +149,15 @@ export default function InsightPanel({
                     onChange={(event) => setQuestion(event.target.value)}
                     maxLength={300}
                     rows={3}
-                    placeholder="What did I decide about the launch?"
+                    placeholder={
+                        mode === "challenge"
+                            ? "What assumptions or blind spots am I missing?"
+                            : "What did I decide about the launch?"
+                    }
                     required
                 />
                 <button type="submit" className="nook-button" disabled={!question.trim() || isLoading || selectedCount === 0}>
-                    {isLoading ? "Asking…" : "Ask"}
+                    {isLoading ? "Thinking…" : mode === "challenge" ? "Challenge" : "Ask"}
                 </button>
             </form>
 

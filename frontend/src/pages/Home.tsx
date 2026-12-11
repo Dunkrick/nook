@@ -738,6 +738,7 @@ function handleEvidenceClick(artifactId: number) {
             {isInsightOpen && activeWorkspace && selectedArtifactIds.length > 0 && (
                 <InsightPanel
                     selectedCount={selectedArtifactIds.length}
+                    selectedArtifactIds={selectedArtifactIds}
                     workspaceId={activeWorkspace.id}
                     artifacts={artifacts}
                     onClose={handleCloseInsight}

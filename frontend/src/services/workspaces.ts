@@ -8,8 +8,26 @@ export interface AskWorkspaceResponse {
     unresolvedItems: string[];
 }
 
-export function askWorkspace(workspaceId: number, question: string): Promise<AskWorkspaceResponse> {
-    return post(`/workspaces/${workspaceId}/ask`, { question });
+export type AskMode = "ask" | "challenge";
+
+export interface AskWorkspaceOptions {
+    mode?: AskMode;
+    artifactIds?: number[];
+}
+
+export function askWorkspace(
+    workspaceId: number,
+    question: string,
+    options?: AskWorkspaceOptions,
+): Promise<AskWorkspaceResponse> {
+    const body: Record<string, unknown> = { question };
+    if (options?.mode) {
+        body.mode = options.mode;
+    }
+    if (options?.artifactIds && options.artifactIds.length > 0) {
+        body.artifactIds = options.artifactIds;
+    }
+    return post(`/workspaces/${workspaceId}/ask`, body);
 }
 
 export interface Workspace {

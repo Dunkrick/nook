@@ -125,6 +125,13 @@ describe("rankArtifacts", () => {
         expect(rankArtifacts([releaseText, unrelatedText], { types: [] }, now))
             .toEqual([]);
     });
+
+    it("scopes results to artifactIds when provided", () => {
+        expect(rankArtifacts([releaseText, unrelatedText], { artifactIds: [2] }, now)
+            .map((hit) => hit.artifact.id)).toEqual([2]);
+        expect(rankArtifacts([releaseText, unrelatedText], { artifactIds: [] }, now))
+            .toEqual([]);
+    });
 });
 
 describe("searchWorkspace", () => {

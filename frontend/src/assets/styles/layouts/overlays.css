@@ -162,6 +162,38 @@
     cursor: pointer;
 }
 
+.nook-ask-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.nook-ask-toggle {
+    display: inline-flex;
+    border: var(--line-ink);
+    border-radius: var(--radius-0);
+}
+
+.nook-ask-toggle button {
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    background: var(--surface-paper);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    cursor: pointer;
+}
+
+.nook-ask-toggle button + button {
+    border-left: var(--line-ink);
+}
+
+.nook-ask-toggle button[aria-pressed="true"] {
+    background: var(--accent-action);
+    color: var(--surface-paper);
+}
+
 .nook-ask-section-header {
     display: flex;
     align-items: center;

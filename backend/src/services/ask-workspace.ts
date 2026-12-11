@@ -2,6 +2,7 @@ import type { Artifact } from "../domain/artifacts.js";
 import type { LlmClient, LlmToolDeclaration, LlmToolResult, LlmToolSession, LlmToolTurn } from "../llm/client.js";
 import { buildAskPrompt, buildToolAskPrompt, sanitizeEvidenceText } from "../llm/prompt.js";
 import { parseGeneratedAnswer, type GeneratedAnswer } from "../validation/ask-workspace.js";
+import type { AskMode } from "../validation/ask-request.js";
 import { getWorkspace } from "./workspaces.js";
 import { extractSearchableText, searchWorkspace, type SearchFilters, type SearchHit } from "./workspace-search.js";
 
@@ -109,20 +110,21 @@ function unresolvedItems(hits: SearchHit[]): string[] {
     });
 }
 
-function makePrompt(question: string, hits: SearchHit[]) {
+function makePrompt(question: string, hits: SearchHit[], mode: AskMode = "ask") {
     return buildAskPrompt(question, hits.map(({ artifact }) => ({
         artifactId: artifact.id,
         type: artifact.type,
         createdAt: artifact.createdAt,
         text: extractSearchableText(artifact),
-    })));
+    })), mode);
 }
 
 async function generateFinalAnswer(
     question: string,
     hits: SearchHit[],
     llmClient: LlmClient,
-    prompt = makePrompt(question, hits),
+    mode: AskMode = "ask",
+    prompt = makePrompt(question, hits, mode),
 ): Promise<AskWorkspaceResult> {
     if (hits.length === 0) return noEvidenceAnswer(question);
 
@@ -165,13 +167,14 @@ async function deterministicFallback(
     question: string,
     filters: SearchFilters,
     llmClient: LlmClient | null,
+    mode: AskMode = "ask",
 ): Promise<AskWorkspaceResult | null> {
     const hits = await searchWorkspace(userId, workspaceId, filters);
     if (hits === null) return null;
     if (hits.length === 0) return noEvidenceAnswer(question);
     if (llmClient === null) throw new LlmUnavailableError();
 
-    return generateFinalAnswer(question, hits, llmClient);
+    return generateFinalAnswer(question, hits, llmClient, mode);
 }
 
 function toolEvidence(hits: SearchHit[]) {
@@ -201,38 +204,40 @@ async function answerWithTools(
     question: string,
     filters: SearchFilters,
     llmClient: LlmClient,
+    mode: AskMode = "ask",
 ): Promise<AskWorkspaceResult | null> {
     let session;
     try {
         session = llmClient.createToolSession?.(
-            buildToolAskPrompt(question),
+            buildToolAskPrompt(question, mode),
             [SEARCH_WORKSPACE_TOOL],
         );
     } catch {
-        return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+        return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
     }
-    if (!session) return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+    if (!session) return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
 
     let turn: LlmToolTurn;
     try {
         turn = await nextToolTurn(session);
     } catch {
-        return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+        return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
     }
     const allHits = new Map<number, SearchHit>();
     let didSearch = false;
 
     for (let iteration = 0; turn.toolCalls.length > 0 && iteration < MAX_TOOL_ITERATIONS; iteration += 1) {
         if (turn.toolCalls.length !== 1 || turn.toolCalls[0].name !== "search_workspace") {
-            return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+            return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
         }
 
         const toolFilters = parseToolFilters(turn.toolCalls[0].args);
         if (toolFilters === null) {
-            return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+            return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
         }
 
-        const hits = await searchWorkspace(userId, workspaceId, toolFilters);
+        const scopedFilters = filters.artifactIds ? { ...toolFilters, artifactIds: filters.artifactIds } : toolFilters;
+        const hits = await searchWorkspace(userId, workspaceId, scopedFilters);
         if (hits === null) return null;
         didSearch = true;
         for (const hit of hits) allHits.set(hit.artifact.id, hit);
@@ -248,19 +253,19 @@ async function answerWithTools(
         try {
             turn = await nextToolTurn(session, result, iteration + 1 < MAX_TOOL_ITERATIONS);
         } catch {
-            return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+            return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
         }
     }
 
     if (turn.toolCalls.length > 0) {
-        return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+        return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
     }
 
-    if (!didSearch) return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+    if (!didSearch) return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
     if (allHits.size === 0) return noEvidenceAnswer(question);
 
     const answer = parseGeneratedAnswer(turn.text ?? "");
-    if (answer === null) return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+    if (answer === null) return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
 
     return groundAnswer(question, [...allHits.values()], answer);
 }
@@ -271,13 +276,14 @@ export async function askWorkspace(
     question: string,
     filters: SearchFilters,
     llmClient: LlmClient | null,
+    mode: AskMode = "ask",
 ): Promise<AskWorkspaceResult | null> {
     const workspace = await getWorkspace(workspaceId, userId);
     if (workspace === null) return null;
 
     if (llmClient === null || !llmClient.createToolSession) {
-        return deterministicFallback(userId, workspaceId, question, filters, llmClient);
+        return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
     }
 
-    return answerWithTools(userId, workspaceId, question, filters, llmClient);
+    return answerWithTools(userId, workspaceId, question, filters, llmClient, mode);
 }
