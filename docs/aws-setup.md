@@ -143,12 +143,19 @@ This guide outlines how to provision and run the Nook backend on AWS completely 
    BACKEND_URL=https://api.yourdomain.com
    DATABASE_URL=postgresql://postgres:<password>@<rds-endpoint>:5432/nook?schema=public
    JWT_SECRET=<strong-random-secret>
+   STORAGE_PROVIDER=s3
    S3_BUCKET_NAME=nook-media-prod
    AWS_REGION=ap-south-1
    AWS_ACCESS_KEY_ID=<your-access-key-id>
    AWS_SECRET_ACCESS_KEY=<your-secret-access-key>
    GITHUB_WEBHOOK_SECRET=<webhook-secret>
    RABBITMQ_URL=amqp://rabbitmq:5672
+   GOOGLE_CLIENT_ID=<google-client-id>
+   GOOGLE_CLIENT_SECRET=<google-client-secret>
+   GITHUB_CLIENT_ID=<github-client-id>
+   GITHUB_CLIENT_SECRET=<github-client-secret>
+   API_KEY=<gemini-api-key>
+   GEMINI_MODEL=gemini-3.6-flash
    ```
 
 5. Start the containers using the AWS compose configuration:

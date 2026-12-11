@@ -6,6 +6,26 @@ The project follows Semantic Versioning.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+#### Ask your workspace
+- Added `POST /workspaces/:workspaceId/ask` endpoint with workspace ownership verification and keyword-based artifact retrieval (`workspace-search.ts`).
+- Added Gemini integration (`@google/genai`) with structured JSON output, citation grounding against retrieved artifacts, and optional tool-calling (`search_workspace`) in `ask-workspace.ts`.
+- Added `InsightPanel` UI for asking workspace questions, viewing key points, jumping to cited evidence on the canvas, and listing unresolved open GitHub issues.
+- Added manual 10-fixture AI evaluation harness (`backend/src/ai-eval/`).
+
+#### Multi-workspace management & infinite canvas
+- Added `PATCH /workspaces/:id` endpoint and `WorkspaceSwitcher` support for creating, switching, and renaming workspaces.
+- Added `Viewport`, `World`, `CameraProvider`, and `useCanvasCamera` for pan-and-zoom navigation and cluster-aware initial workspace framing.
+
+#### AWS migration & infrastructure
+- Migrated production backend deployment from Google Cloud Run to AWS EC2 + Docker Compose (`backend/docker-compose.aws.yml`, `.github/workflows/deploy-backend.yml`) with RDS/Neon PostgreSQL and S3 storage (`S3Storage`, `LocalStorage` via `ObjectStorage` factory).
+- Added `PermanentGithubEventError` fast-path to route unmapped repositories and invalid payloads directly to `github-events-dlq` without retries.
+
+---
+
 ## v1.3.0
 
 ### Added

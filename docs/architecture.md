@@ -28,13 +28,15 @@ flowchart TD
     subgraph Backend["Backend"]
         Routes["Express Routes"]
         Middleware["Auth / Validation / Error Handling"]
-        Domain["Domain Services"]
+        Domain["Domain & AI Services"]
+        LLM["Gemini LLM Client"]
         Storage["ObjectStorage abstraction"]
         Prisma["Prisma"]
     end
 
     DB["PostgreSQL (Neon / RDS)"]
     StorageTarget["AWS S3 / Local Storage"]
+    GeminiAPI["Google Gemini API"]
 
     Browser --> Pages
     Pages --> Components
@@ -43,6 +45,8 @@ flowchart TD
     Services --> Routes
     Routes --> Middleware
     Middleware --> Domain
+    Domain --> LLM
+    LLM --> GeminiAPI
     Domain --> Prisma
     Prisma --> DB
     Domain --> Storage
@@ -99,7 +103,7 @@ The upload service, for example, sends a `multipart/form-data` request to:
 POST /uploads
 ```
 
-The frontend does not upload directly to Google Cloud Storage.
+The frontend does not upload directly to cloud storage.
 
 ---
 
@@ -153,10 +157,11 @@ Routes translate HTTP requests into application-service calls.
 Current route groups:
 
 ```text
-/auth
+/auth (and /api/auth)
 /workspaces
 /uploads
 /artifacts
+/webhooks/github
 /health
 ```
 
@@ -168,11 +173,13 @@ Services contain application behavior and authorization-sensitive operations.
 
 Examples:
 
-- user registration/login
-- workspace ownership checks
-- artifact creation/update/deletion
-- image upload validation
-- Polaroid image authorization and signed URL generation
+- user registration/login and OAuth 2.0 account linking (`auth.ts`, `oauth.ts`)
+- workspace ownership checks, listing, creation, and renaming (`workspaces.ts`)
+- artifact creation/update/deletion (`artifacts.ts`)
+- image upload validation (`uploads.ts`)
+- Polaroid image authorization and signed URL generation (`artifact-images.ts`)
+- workspace keyword search and grounded Gemini Q&A (`workspace-search.ts`, `ask-workspace.ts`)
+- GitHub issue synchronization (`github-sync.ts`)
 
 This keeps Prisma-specific operations out of the route layer.
 
@@ -184,13 +191,14 @@ The core relational model is:
 
 ```text
 User
-  │
+  ├── OAuthAccount
+  ├── GithubRepository
   └── Workspace
-        │
+        ├── GithubRepository
         └── Artifact
 ```
 
-An artifact also belongs to a user.
+`WebhookDelivery` tracks processed GitHub delivery IDs for idempotency. An artifact also belongs to a user.
 
 The current artifact schema stores flexible type-specific content in PostgreSQL JSON:
 

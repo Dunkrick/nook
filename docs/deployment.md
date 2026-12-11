@@ -56,7 +56,7 @@ The API and worker share the same container image but execute different commands
 | Message broker | Docker RabbitMQ on EC2        | AMQP queues, retries, and dead-letter handling              |
 | Database       | Neon PostgreSQL or AWS RDS    | Persistent application, workspace, and artifact data        |
 | Object storage | AWS S3 (or LocalStorage)      | Private Polaroid media objects and presigned read URLs      |
-| CI/CD          | GitHub Actions (`deploy.yml`) | Runs migrations and pulls latest containers on push to main |
+| CI/CD          | GitHub Actions (`deploy-backend.yml`) | Runs migrations and pulls latest containers on push to main |
 
 ---
 
@@ -83,8 +83,18 @@ AWS_SECRET_ACCESS_KEY=your-iam-secret-key
 BACKEND_URL=https://api.yourdomain.com
 
 # Queue & Webhooks
-RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+RABBITMQ_URL=amqp://rabbitmq:5672
 GITHUB_WEBHOOK_SECRET=your-webhook-secret
+
+# OAuth 2.0
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GITHUB_CLIENT_ID=your-github-client-id
+GITHUB_CLIENT_SECRET=your-github-client-secret
+
+# Workspace answers (Ask your workspace)
+API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-3.6-flash
 ```
 
 ---
