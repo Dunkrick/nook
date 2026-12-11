@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SelectionToolbar from "../components/SelectionToolbar"
-import { createArtifact, updateArtifact, deleteArtifact, getWorkspaces, getWorkspaceArtifacts, createWorkspace, updateWorkspace } from "../services/workspaces";
+import { apiWorkspaceRepository, localWorkspaceRepository } from "../services/workspaceRepository";
+import { trackGuestEvent } from "../lib/guestMetrics";
 import type { Artifact, ArtifactUpdate, DraftArtifact, Position, TextArtifact, LinkArtifact, PolaroidArtifact } from "../types/artifacts";
 import { markPhotoAsNew } from "../lib/developingPhotos";
 import Wall from "../components/Wall"
@@ -8,7 +9,7 @@ import InsightPanel from "../components/InsightPanel";
 import ColorDashboard from "../components/ColorDashboard";
 import WorkspaceShell from "../components/WorkspaceShell";
 import FloatingToolbar from "../components/FloatingToolbar";
-import { logout } from "../services/auth";
+import { isAuthenticated, logout } from "../services/auth";
 import Viewport from "../components/Viewport";
 import World from "../components/World";
 import type { Workspace } from "../services/workspaces";
@@ -47,6 +48,9 @@ function applyArtifactUpdate(
 export default function Home() {
     const navigate = useNavigate();
     const user = getUser();
+    const isGuest = !isAuthenticated();
+    const repo = isGuest ? localWorkspaceRepository : apiWorkspaceRepository;
+    const hasTrackedFirstGuestCard = useRef(false);
     const [artifacts, setArtifacts] = useState<Artifact[]>([]);
     const [draftArtifact, setDraftArtifact] = useState<DraftArtifact | null>(null);
     const [selectedArtifactIds, setSelectedArtifactIds] = useState<number[]>([]);
@@ -60,7 +64,7 @@ export default function Home() {
     const [editingArtifactId, setEditingArtifactId] = useState<number | null>(null);
 
     async function handleCreateWorkspace(name: string) {
-        const workspace = await createWorkspace(name);
+        const workspace = await repo.createWorkspace(name);
 
         setWorkspaces((current) => [...current, workspace]);
         setActiveWorkspace(workspace);
@@ -75,7 +79,7 @@ export default function Home() {
 
     async function handleRenameWorkspace(workspaceId: number, name: string) {
         try {
-            const updated = await updateWorkspace(workspaceId, name);
+            const updated = await repo.updateWorkspace(workspaceId, name);
             setWorkspaces((current) =>
                 current.map((w) => (w.id === workspaceId ? { ...w, name: updated.name } : w))
             );
@@ -173,18 +177,24 @@ export default function Home() {
 
         setArtifacts((current) => [...current, optimisticArtifact]);
 
+        const isFirstGuestCard = isGuest && artifacts.length === 0 && !hasTrackedFirstGuestCard.current;
+
         try {
-            const savedArtifact = await createArtifact(activeWorkspace.id, {
+            const savedArtifact = await repo.createArtifact(activeWorkspace.id, {
                 type: "TEXT",
                 text,
                 x: position.x,
                 y: position.y,
             });
+            if (isFirstGuestCard) {
+                hasTrackedFirstGuestCard.current = true;
+                trackGuestEvent("guest_first_card_added");
+            }
 
             let finalArtifact = savedArtifact;
             if (defaultTint) {
                 try {
-                    finalArtifact = await updateArtifact(
+                    finalArtifact = await repo.updateArtifact(
                         activeWorkspace.id,
                         savedArtifact.id,
                         { tint: defaultTint }
@@ -293,8 +303,10 @@ export default function Home() {
 
         setDraftArtifact(null);
 
+        const isFirstGuestCard = isGuest && artifacts.length === 0 && !hasTrackedFirstGuestCard.current;
+
         try {
-            const savedArtifact = await createArtifact(
+            const savedArtifact = await repo.createArtifact(
                 activeWorkspace.id,
                 {
                     type: "LINK",
@@ -303,11 +315,15 @@ export default function Home() {
                     y: draftArtifact.y,
                 }
             );
+            if (isFirstGuestCard) {
+                hasTrackedFirstGuestCard.current = true;
+                trackGuestEvent("guest_first_card_added");
+            }
 
             let finalArtifact = savedArtifact;
             if (defaultTint) {
                 try {
-                    finalArtifact = await updateArtifact(
+                    finalArtifact = await repo.updateArtifact(
                         activeWorkspace.id,
                         savedArtifact.id,
                         { tint: defaultTint }
@@ -378,7 +394,7 @@ export default function Home() {
     setDraftArtifact(null);
 
     try {
-        const savedArtifact = await createArtifact(
+        const savedArtifact = await repo.createArtifact(
             activeWorkspace.id,
             {
                 type: "POLAROID",
@@ -395,7 +411,7 @@ export default function Home() {
         let finalArtifact = savedArtifact;
         if (defaultTint) {
             try {
-                finalArtifact = await updateArtifact(
+                finalArtifact = await repo.updateArtifact(
                     activeWorkspace.id,
                     savedArtifact.id,
                     { tint: defaultTint }
@@ -437,7 +453,10 @@ export default function Home() {
     useEffect(() => {
     async function initialize() {
         setIsWorkspaceReady(false);
-        const fetchedWorkspaces = await getWorkspaces();
+        if (isGuest) {
+            trackGuestEvent("guest_wall_opened");
+        }
+        const fetchedWorkspaces = await repo.getWorkspaces();
         setWorkspaces(fetchedWorkspaces);
         if (fetchedWorkspaces.length === 0) {
             setArtifacts([]);
@@ -452,13 +471,14 @@ export default function Home() {
         setActiveWorkspace(workspace);
         setActiveWorkspaceId(workspace.id);
 
-        const fetchedArtifacts = await getWorkspaceArtifacts(workspace.id);
+        const fetchedArtifacts = await repo.getWorkspaceArtifacts(workspace.id);
 
         setArtifacts(fetchedArtifacts);
         setIsWorkspaceReady(true);
     }
 
     initialize();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
@@ -521,7 +541,7 @@ async function handleWorkspaceChange(workspace: Workspace) {
     setDraftArtifact(null);
     setCreationPosition(null);
 
-    const fetchedArtifacts = await getWorkspaceArtifacts(workspace.id);
+    const fetchedArtifacts = await repo.getWorkspaceArtifacts(workspace.id);
 
     setArtifacts(fetchedArtifacts);
     setIsWorkspaceReady(true);
@@ -553,7 +573,7 @@ async function handleUpdateArtifact(
     if (id < 0) return;
 
     try {
-        const updated = await updateArtifact(
+        const updated = await repo.updateArtifact(
             activeWorkspace.id,
             id,
             update
@@ -579,8 +599,8 @@ async function handleUpdateArtifact(
 async function handleDeleteArtifact(id: number) {
     if(!activeWorkspace) return;
     
-    // Call the backend to delete
-    await deleteArtifact(activeWorkspace.id, id);
+    // Call the repository to delete
+    await repo.deleteArtifact(activeWorkspace.id, id);
     
     // Filter it out of our local React state
     setArtifacts((currentArtifacts) => currentArtifacts.filter((artifact) => artifact.id !== id));
@@ -659,7 +679,7 @@ function handleEvidenceClick(artifactId: number) {
             await Promise.all(
                 targetArtifactIds.map(async (id) => {
                     if (id < 0) return;
-                    const updated = await updateArtifact(
+                    const updated = await repo.updateArtifact(
                         activeWorkspace.id,
                         id,
                         { tint }
@@ -689,14 +709,16 @@ function handleEvidenceClick(artifactId: number) {
         <WorkspaceShell>
             <FloatingToolbar
                 userName={user?.name ?? "there"}
+                isGuest={isGuest}
                 activeWorkspace={activeWorkspace}
                 workspaces={workspaces}
                 onWorkspaceChange={handleWorkspaceChange}
                 onCreateWorkspace={handleCreateWorkspace}
                 onRenameWorkspace={handleRenameWorkspace}
+                onSignIn={() => navigate("/register")}
                 onLogout={() => {
                     logout();
-                    navigate("/");
+                    navigate("/login");
                 }}
             />
             {activeWorkspace && (
@@ -709,6 +731,8 @@ function handleEvidenceClick(artifactId: number) {
             {!activeWorkspace ? (
                 <FirstWorkspace
                     userName={user?.name ?? "there"}
+                    isGuest={isGuest}
+                    onSignIn={() => navigate("/login")}
                     onCreate={handleCreateWorkspace}
                 />
             ) : (
@@ -759,6 +783,9 @@ function handleEvidenceClick(artifactId: number) {
                     selectedArtifactIds={selectedArtifactIds}
                     workspaceId={activeWorkspace.id}
                     artifacts={artifacts}
+                    isGuest={isGuest}
+                    onSignIn={() => navigate("/login")}
+                    onRegister={() => navigate("/register")}
                     onClose={handleCloseInsight}
                     onEvidenceClick={handleEvidenceClick}
                     onPinToWall={handlePinInsightToWall}

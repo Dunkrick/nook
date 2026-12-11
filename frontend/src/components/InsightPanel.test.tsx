@@ -142,4 +142,31 @@ describe("InsightPanel", () => {
             }),
         );
     });
+
+    it("shows sign-in and create-account prompts instead of calling AI in guest mode", () => {
+        const onSignIn = vi.fn();
+        const onRegister = vi.fn();
+        render(
+            <CameraProvider>
+                <InsightPanel
+                    workspaceId={3}
+                    selectedCount={1}
+                    artifacts={[selectedArtifact]}
+                    isGuest
+                    onSignIn={onSignIn}
+                    onRegister={onRegister}
+                    onClose={vi.fn()}
+                    onEvidenceClick={vi.fn()}
+                />
+            </CameraProvider>,
+        );
+
+        expect(screen.getByRole("region", { name: "Sign in required" })).toBeInTheDocument();
+        expect(screen.queryByRole("textbox", { name: "Your question" })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Create Nook" }));
+        fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+        expect(onRegister).toHaveBeenCalledOnce();
+        expect(onSignIn).toHaveBeenCalledOnce();
+    });
 });

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { setToken, setUser } from "../lib/storage";
+import { trackGuestEvent } from "../lib/guestMetrics";
 import type { User } from "../types/auth";
 
 export default function AuthCallback() {
@@ -21,6 +22,7 @@ export default function AuthCallback() {
         }
 
         setToken(token);
+        trackGuestEvent("guest_to_registered");
 
         if (userParam) {
             try {
@@ -47,7 +49,7 @@ export default function AuthCallback() {
                     <button
                         type="button"
                         className="auth-submit"
-                        onClick={() => navigate("/", { replace: true })}
+                        onClick={() => navigate("/login", { replace: true })}
                     >
                         Back to sign in
                     </button>

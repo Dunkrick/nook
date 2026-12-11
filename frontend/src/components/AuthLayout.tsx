@@ -223,7 +223,7 @@ export default function AuthLayout() {
                                     navigate(
                                         mode === "login"
                                             ? "/register"
-                                            : "/",
+                                            : "/login",
                                     )
                                 }
                                 successTitle={content.successTitle}
