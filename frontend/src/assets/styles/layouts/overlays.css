@@ -207,15 +207,6 @@
     gap: var(--space-2);
 }
 
-.nook-first-workspace__signin {
-    margin-top: var(--space-3);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--text-muted);
-    font-size: var(--type-label-size);
-}
-
 .nook-ask-section-header {
     display: flex;
     align-items: center;
