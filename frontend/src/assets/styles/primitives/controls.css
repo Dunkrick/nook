@@ -24,12 +24,16 @@ textarea:focus-visible {
 .nook-button--primary:hover { box-shadow: 0 5px 0 var(--text-heading); }
 
 .nook-button--quiet {
-  border-color: color-mix(in srgb, var(--border-strong) 14%, transparent);
-  background: color-mix(in srgb, var(--color-artifact) 66%, transparent);
+  border-color: color-mix(in srgb, var(--border-strong) 24%, transparent);
+  background: transparent;
   color: var(--text-primary);
 }
 
-.nook-button--quiet:hover { background: var(--color-artifact); }
+.nook-button--quiet:hover {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--border-strong) 8%, var(--color-artifact));
+  color: var(--text-primary);
+}
 
 .nook-button--quiet:active { transform: rotate(-1deg) translateY(1px); }
 
