@@ -141,11 +141,28 @@
   letter-spacing: var(--tracking-tight);
 }
 
-.nook-first-workspace__card > p {
+.nook-first-workspace__card > p:not(.nook-first-workspace__signin) {
   max-width: 430px;
   margin: 0 0 var(--space-7);
   color: var(--text-muted);
   line-height: var(--leading-body);
+}
+
+.nook-first-workspace__card > .nook-first-workspace__signin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-4);
+  border-top: var(--line-hair);
+  color: var(--text-muted-auth);
+  font-size: var(--type-label-size);
+}
+
+.nook-first-workspace__signin .nook-button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
 }
 
 .nook-first-workspace form {
