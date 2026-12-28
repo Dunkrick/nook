@@ -8,6 +8,12 @@ export function verifyGithubWebhook(
   res: Response,
   next: NextFunction,
 ) {
+  if (!env.GITHUB_WEBHOOK_SECRET) {
+    return res.status(503).json({
+      error: "GitHub webhooks are not configured.",
+    });
+  }
+
   const signature = req.header("X-Hub-Signature-256");
 
   if (!signature) {

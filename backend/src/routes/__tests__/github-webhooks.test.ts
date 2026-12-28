@@ -2,6 +2,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import express from "express";
 import { publishGithubEvent } from "../../queue/github-producer.js";
+import { env } from "../../config/env.js";
 import router from "../../routes/github-webhooks.js";
 
 // Mock the producer so we never touch real RabbitMQ
@@ -32,6 +33,7 @@ describe("POST /webhooks/github", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    env.RABBITMQ_URL = "amqp://test-rabbitmq:5672";
     vi.mocked(publishGithubEvent).mockResolvedValue(undefined);
     app = buildApp();
   });
@@ -104,5 +106,23 @@ describe("POST /webhooks/github", () => {
       .send(validPayloadStr);
 
     expect(res.status).not.toBe(200);
+  });
+
+  it("Returns 503 when RABBITMQ_URL is not configured", async () => {
+    const prev = env.RABBITMQ_URL;
+    env.RABBITMQ_URL = "";
+    try {
+      const res = await request(app)
+        .post("/webhooks/github")
+        .set("Content-Type", "application/json")
+        .set("X-GitHub-Delivery", "abc-123")
+        .set("X-GitHub-Event", "push")
+        .send(validPayloadStr);
+
+      expect(res.status).toBe(503);
+      expect(publishGithubEvent).not.toHaveBeenCalled();
+    } finally {
+      env.RABBITMQ_URL = prev;
+    }
   });
 });

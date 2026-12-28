@@ -25,6 +25,9 @@ export async function connectRabbit(): Promise<ConfirmChannel> {
   if(connecting) return connecting;
 
   connecting = (async () => {
+    if (!env.RABBITMQ_URL) {
+      throw new Error("RABBITMQ_URL is required to connect to RabbitMQ.");
+    }
     const nextConnection = await amqp.connect(env.RABBITMQ_URL);
     const nextChannel = await nextConnection.createConfirmChannel();
 
