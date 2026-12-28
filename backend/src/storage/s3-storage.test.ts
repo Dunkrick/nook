@@ -15,10 +15,14 @@ vi.mock("@aws-sdk/client-s3", () => {
     class MockGetObjectCommand {
         constructor(public input: unknown) {}
     }
+    class MockDeleteObjectCommand {
+        constructor(public input: unknown) {}
+    }
     return {
         S3Client: MockS3Client,
         PutObjectCommand: MockPutObjectCommand,
         GetObjectCommand: MockGetObjectCommand,
+        DeleteObjectCommand: MockDeleteObjectCommand,
     };
 });
 
@@ -81,5 +85,19 @@ describe("S3Storage", () => {
         expect(url).toBe(
             "https://nook-test-bucket.s3.amazonaws.com/uploads/users/1/polaroid.jpg?signed=true"
         );
+    });
+
+    it("deletes an object from S3", async () => {
+        mockSend.mockResolvedValue({});
+        const storage = new S3Storage({ bucketName: "nook-test-bucket" });
+
+        await storage.delete("uploads/users/1/polaroid.jpg");
+
+        expect(mockSend).toHaveBeenCalledTimes(1);
+        const [sentCommand] = mockSend.mock.calls[0];
+        expect(sentCommand.input).toEqual({
+            Bucket: "nook-test-bucket",
+            Key: "uploads/users/1/polaroid.jpg",
+        });
     });
 });

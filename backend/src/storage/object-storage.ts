@@ -20,4 +20,6 @@ export interface ObjectStorage {
      * expose any provider-specific concepts to the caller.
      */
     getSignedReadUrl(key: string, expiresInSeconds: number): Promise<string>;
+
+    delete(key: string): Promise<void>;
 }

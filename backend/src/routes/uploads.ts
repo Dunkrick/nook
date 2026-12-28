@@ -4,6 +4,7 @@ import multer from "multer";
 import { authenticate } from "../middleware/auth.js";
 import { uploadImage } from "../services/uploads.js";
 import { getObjectStorage } from "../storage/storage-factory.js";
+import { LocalStorage } from "../storage/local-storage.js";
 
 const router = Router();
 
@@ -15,6 +16,47 @@ const upload = multer({
 });
 
 const storage = getObjectStorage();
+
+router.get("/file", (req, res) => {
+    if (!(storage instanceof LocalStorage)) {
+        res.status(404).json({
+            success: false,
+            error: { message: "Not found." },
+        });
+        return;
+    }
+
+    const { key, expires, sig } = req.query;
+    if (
+        typeof key !== "string" ||
+        typeof expires !== "string" ||
+        typeof sig !== "string"
+    ) {
+        res.status(403).json({
+            success: false,
+            error: { message: "Invalid or expired image URL." },
+        });
+        return;
+    }
+
+    const filePath = storage.verifySignedReadPath(key, expires, sig);
+    if (!filePath) {
+        res.status(403).json({
+            success: false,
+            error: { message: "Invalid or expired image URL." },
+        });
+        return;
+    }
+
+    res.sendFile(filePath, (error) => {
+        if (error && !res.headersSent) {
+            res.status(404).json({
+                success: false,
+                error: { message: "Image not found." },
+            });
+        }
+    });
+});
 
 router.post(
     "/",

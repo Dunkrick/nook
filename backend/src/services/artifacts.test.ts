@@ -649,4 +649,39 @@ describe("deleteArtifact", () => {
             },
         });
     });
+
+    it("deletes the owned polaroid image from storage after deleting the row", async () => {
+        const storage = {
+            upload: vi.fn(),
+            getSignedReadUrl: vi.fn(),
+            delete: vi.fn().mockResolvedValue(undefined),
+        };
+        deleteRecord.mockResolvedValue({
+            id: 55,
+            type: "POLAROID",
+            content: { imageKey: "uploads/users/8/photo.jpg" },
+        });
+
+        await deleteArtifact(55, 8, 10, storage);
+
+        expect(storage.delete).toHaveBeenCalledWith("uploads/users/8/photo.jpg");
+    });
+
+    it("still succeeds if storage deletion throws", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+        const storage = {
+            upload: vi.fn(),
+            getSignedReadUrl: vi.fn(),
+            delete: vi.fn().mockRejectedValue(new Error("S3 transient error")),
+        };
+        deleteRecord.mockResolvedValue({
+            id: 55,
+            type: "POLAROID",
+            content: { imageKey: "uploads/users/8/photo.jpg" },
+        });
+
+        await expect(deleteArtifact(55, 8, 10, storage)).resolves.toEqual({ id: 55 });
+        expect(errorSpy).toHaveBeenCalled();
+        errorSpy.mockRestore();
+    });
 });
