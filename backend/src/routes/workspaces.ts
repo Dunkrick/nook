@@ -12,6 +12,7 @@ import { getObjectStorage } from "../storage/storage-factory.js";
 
 import { authenticate } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/async.js";
+import { createRateLimiter } from "../middleware/rate-limit.js";
 import { parseWorkspaceId, validateCreateWorkspace, validateUpdateWorkspace } from "../validation/workspaces.js";
 import { validateCreateArtifact, validateUpdateArtifact } from "../validation/artifacts.js";
 import { parseAskRequest } from "../validation/ask-request.js";
@@ -49,6 +50,13 @@ function filtersFromQuestion(question: string): SearchFilters {
 const router = express.Router();
 const storage = getObjectStorage();
 
+const askRateLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 20,
+    message: "Too many questions right now. Wait a moment and try again.",
+    keyGenerator: (req) => `user:${req.user?.id ?? req.ip ?? "unknown"}`,
+});
+
 router.get(
     "/",
     authenticate,
@@ -64,9 +72,10 @@ router.get(
     "/:id",
     authenticate,
     asyncHandler(async (req, res) => {
+        const workspaceId = parseWorkspaceId(req.params.id);
         const workspace =
             await getWorkspace(
-                Number(req.params.id),
+                workspaceId,
                 req.user.id
             );
 
@@ -120,6 +129,7 @@ router.patch(
 router.post(
     "/:workspaceId/ask",
     authenticate,
+    askRateLimiter,
     asyncHandler(async (req, res) => {
         const workspaceId = parseWorkspaceId(req.params.workspaceId);
         const { question, mode, artifactIds } = parseAskRequest(req.body);
@@ -225,7 +235,7 @@ router.patch(
     authenticate,
     validateUpdateArtifact,
     asyncHandler(async (req, res) => {
-        const id = Number(req.params.id);
+        const id = parseWorkspaceId(req.params.id);
         const workspaceId = parseWorkspaceId(req.params.workspaceId);
         const updatedArtifact = await updateArtifact({ id, ...req.body, userId: req.user.id, workspaceId });
 
@@ -243,7 +253,7 @@ router.delete(
     "/:workspaceId/artifacts/:id",
     authenticate,
     asyncHandler(async (req, res) => {
-        const id = Number(req.params.id);
+        const id = parseWorkspaceId(req.params.id);
         const workspaceId = parseWorkspaceId(req.params.workspaceId);
         const deletedArtifact = await deleteArtifact(id, req.user.id, workspaceId, storage);
 

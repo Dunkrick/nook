@@ -8,6 +8,7 @@ import {
     handleGithubCallback,
 } from "../services/oauth.js";
 import { validateRegisterCredentials, validateLoginCredentials } from "../validation/auth.js";
+import { createRateLimiter } from "../middleware/rate-limit.js";
 import { env } from "../config/env.js";
 import type { AuthResponse } from "../types/auth.js";
 
@@ -169,8 +170,15 @@ function verifyOAuthState(
     return { valid, frontendUrl };
 }
 
+const authRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: "Too many sign-in attempts. Please wait a few minutes and try again.",
+});
+
 router.post(
     "/register",
+    authRateLimiter,
     validateRegisterCredentials,
     async (req, res) => {
         const result = await registerUser(req.body);
@@ -180,6 +188,7 @@ router.post(
 
 router.post(
     "/login",
+    authRateLimiter,
     validateLoginCredentials,
     async (req, res) => {
         const result = await loginUser(req.body);
@@ -187,7 +196,7 @@ router.post(
     }
 );
 
-router.post("/oauth/exchange", (req, res) => {
+router.post("/oauth/exchange", authRateLimiter, (req, res) => {
     const code =
         typeof req.body === "object" && req.body !== null
             ? (req.body as { code?: unknown }).code

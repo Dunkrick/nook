@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 
 import { authenticate } from "../middleware/auth.js";
+import { createRateLimiter } from "../middleware/rate-limit.js";
 import { uploadImage } from "../services/uploads.js";
 import { getObjectStorage } from "../storage/storage-factory.js";
 import { LocalStorage } from "../storage/local-storage.js";
@@ -58,9 +59,17 @@ router.get("/file", (req, res) => {
     });
 });
 
+const uploadRateLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 20,
+    message: "Too many photo uploads. Wait a moment and try again.",
+    keyGenerator: (req) => `user:${req.user?.id ?? req.ip ?? "unknown"}`,
+});
+
 router.post(
     "/",
     authenticate,
+    uploadRateLimiter,
     upload.single("file"),
     async (req, res, next) => {
         try {

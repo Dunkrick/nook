@@ -186,3 +186,29 @@ describe("validateUpdateArtifact with a caption", () => {
         );
     });
 });
+
+describe("validateCreateArtifact URL safety", () => {
+    it("accepts http and https link URLs", () => {
+        const httpsReq = makeRequest({ type: "LINK", url: "https://example.com/a" });
+        expect(() => validateCreateArtifact(httpsReq, {} as never, () => {})).not.toThrow();
+
+        const httpReq = makeRequest({ type: "LINK", url: "http://example.com/b" });
+        expect(() => validateCreateArtifact(httpReq, {} as never, () => {})).not.toThrow();
+    });
+
+    it("rejects javascript and data URLs", () => {
+        expect(() =>
+            validateCreateArtifact(makeRequest({ type: "LINK", url: "javascript:alert(1)" }), {} as never, () => {})
+        ).toThrow("Link URL must start with http:// or https://.");
+
+        expect(() =>
+            validateCreateArtifact(makeRequest({ type: "LINK", url: "data:text/html,<script>" }), {} as never, () => {})
+        ).toThrow("Link URL must start with http:// or https://.");
+    });
+
+    it("rejects malformed link URLs", () => {
+        expect(() =>
+            validateCreateArtifact(makeRequest({ type: "LINK", url: "not a url" }), {} as never, () => {})
+        ).toThrow("Link URL must be a valid http or https URL.");
+    });
+});

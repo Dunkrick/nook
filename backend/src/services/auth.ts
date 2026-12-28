@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import prisma from "../prisma.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { ValidationError } from "../lib/error.js";
 import type { RegisterUserInput, AuthResponse, LoginUserInput } from "../types/auth.js";
 import type { User } from "../generated/prisma/client.js";
@@ -29,10 +30,12 @@ export function createAuthResponse(user: User): AuthResponse {
 export async function registerUser(
     userData: RegisterUserInput
 ): Promise<AuthResponse> {
+    const email = userData.email.trim().toLowerCase();
+
     // 1. Check if user already exists
     const existingUser = await prisma.user.findUnique({
         where: {
-            email: userData.email,
+            email,
         },
     });
 
@@ -45,33 +48,38 @@ export async function registerUser(
     const passwordHash = await bcrypt.hash(userData.password, SALT_ROUNDS);
 
     // 3. Create the new user in the database
-    const user = await prisma.user.create({
-        data: {
-            name: userData.name,
-            email: userData.email,
-            passwordHash,
-        },
-    });
+    let user: User;
+    try {
+        user = await prisma.user.create({
+            data: {
+                name: userData.name.trim(),
+                email,
+                passwordHash,
+            },
+        });
+    } catch (error) {
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+        ) {
+            throw new ValidationError("Email is already registered", 409);
+        }
+        throw error;
+    }
 
     return createAuthResponse(user);
 }
 
 export async function loginUser(userData: LoginUserInput): Promise<AuthResponse> {
+    const email = userData.email.trim().toLowerCase();
     const user = await prisma.user.findUnique({
         where: {
-            email: userData.email,
+            email,
         },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
         throw new ValidationError("Invalid email or password", 401);
-    }
-
-    if (!user.passwordHash) {
-        throw new ValidationError(
-            "This account uses social sign-in. Sign in with Google or GitHub.",
-            401
-        );
     }
 
     const isPasswordValid = await bcrypt.compare(

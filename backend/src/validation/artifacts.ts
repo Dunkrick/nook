@@ -68,7 +68,19 @@ export function validateCreateArtifact(req: Request, _res: Response, next: NextF
             throw new ValidationError("Link artifact requires a valid URL.");
         }
 
-        req.body.url = url.trim();
+        const trimmedUrl = url.trim();
+        let parsedUrl: URL;
+        try {
+            parsedUrl = new URL(trimmedUrl);
+        } catch {
+            throw new ValidationError("Link URL must be a valid http or https URL.");
+        }
+
+        if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+            throw new ValidationError("Link URL must start with http:// or https://.");
+        }
+
+        req.body.url = trimmedUrl;
     }
 
     if (type === "POLAROID") {
@@ -90,8 +102,6 @@ export function validateCreateArtifact(req: Request, _res: Response, next: NextF
 
 export function validateUpdateArtifact(req: Request, res: Response, next: NextFunction) {
     const { text, caption, tint, x, y } = req.body;
-    const parsedX = Number(x);
-    const parsedY = Number(y);
 
     // Nothing to update
     if (
