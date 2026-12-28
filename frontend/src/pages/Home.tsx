@@ -616,12 +616,6 @@ async function handleUpdateArtifact(
         setArtifacts(previousArtifacts);
         console.error(error);
     }
-
-    console.log("UPDATE ARTIFACT", {
-        activeWorkspaceId: activeWorkspace?.id,
-        artifactId: id,
-        artifact: artifacts.find((artifact) => artifact.id === id),
-    });
 }
 
 async function handleDeleteArtifact(id: number) {

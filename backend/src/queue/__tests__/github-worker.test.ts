@@ -1,8 +1,38 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import type { ConsumeMessage } from "amqplib";
 import { handleGithubMessage, consumeGithubEvents, startWorker } from "../github-worker.js";
 import prisma from "../../prisma.js";
 import { getRabbitChannel } from "../rabbitmq.js";
 import { setTimeout as sleep } from "node:timers/promises";
+
+function makeConsumeMessage(content: Buffer): ConsumeMessage {
+  return {
+    content,
+    fields: {
+      consumerTag: "test",
+      deliveryTag: 1,
+      redelivered: false,
+      exchange: "",
+      routingKey: "github-events",
+    },
+    properties: {
+      contentType: undefined,
+      contentEncoding: undefined,
+      headers: {},
+      deliveryMode: undefined,
+      priority: undefined,
+      correlationId: undefined,
+      replyTo: undefined,
+      expiration: undefined,
+      messageId: undefined,
+      timestamp: undefined,
+      type: undefined,
+      userId: undefined,
+      appId: undefined,
+      clusterId: undefined,
+    },
+  };
+}
 
 // Mock prisma so we don't try to connect to a real database
 vi.mock("../../prisma.js", () => ({
@@ -33,8 +63,8 @@ describe("GitHub Worker - Event Processing (Existing processing semantics remain
   });
 
   it("Test C: confirmation failure when sending to retry queue does NOT ack the message", async () => {
-    const dummyMessage = {
-      content: Buffer.from(
+    const dummyMessage = makeConsumeMessage(
+      Buffer.from(
         JSON.stringify({
           event: "ping",
           deliveryId: "123",
@@ -44,8 +74,8 @@ describe("GitHub Worker - Event Processing (Existing processing semantics remain
             repository: { owner: { login: "test" }, name: "test" },
           },
         })
-      ),
-    };
+      )
+    );
 
     vi.mocked(prisma.$transaction).mockRejectedValue(new Error("Database went down"));
     mockChannel.waitForConfirms.mockRejectedValue(new Error("RabbitMQ down during retry publish"));
@@ -145,9 +175,7 @@ describe("GitHub Worker - Parsing Guard", () => {
   });
 
   it("Malformed JSON goes directly to the DLQ and is ACKed only after DLQ confirmation", async () => {
-    const malformedMessage = {
-      content: Buffer.from("this is not valid json {"),
-    };
+    const malformedMessage = makeConsumeMessage(Buffer.from("this is not valid json {"));
 
     await handleGithubMessage(malformedMessage, mockChannel);
 
@@ -161,9 +189,7 @@ describe("GitHub Worker - Parsing Guard", () => {
   });
 
   it("DLQ publish failure leaves the original unacknowledged", async () => {
-    const malformedMessage = {
-      content: Buffer.from("this is not valid json {"),
-    };
+    const malformedMessage = makeConsumeMessage(Buffer.from("this is not valid json {"));
 
     mockChannel.waitForConfirms.mockRejectedValue(new Error("DLQ down"));
 
@@ -178,20 +204,21 @@ describe("GitHub Worker - Error Classification", () => {
   let mockChannel: any;
 
   // A well-formed message buffer for an "issues" event
-  const makeMessage = (overrides: Record<string, unknown> = {}) => ({
-    content: Buffer.from(
-      JSON.stringify({
-        event: "issues",
-        deliveryId: "delivery-abc",
-        payload: {
-          action: "opened",
-          issue: { number: 1, title: "Test", state: "open", html_url: "url", body: "" },
-          repository: { owner: { login: "acme" }, name: "repo" },
-        },
-        ...overrides,
-      })
-    ),
-  });
+  const makeMessage = (overrides: Record<string, unknown> = {}) =>
+    makeConsumeMessage(
+      Buffer.from(
+        JSON.stringify({
+          event: "issues",
+          deliveryId: "delivery-abc",
+          payload: {
+            action: "opened",
+            issue: { number: 1, title: "Test", state: "open", html_url: "url", body: "" },
+            repository: { owner: { login: "acme" }, name: "repo" },
+          },
+          ...overrides,
+        })
+      )
+    );
 
   beforeEach(() => {
     vi.clearAllMocks();
