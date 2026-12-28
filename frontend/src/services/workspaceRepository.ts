@@ -175,3 +175,153 @@ export const localWorkspaceRepository: WorkspaceRepository = {
         );
     },
 };
+
+export interface GuestMigrationResult {
+    migratedArtifacts: number;
+    failedArtifacts: number;
+    primaryWorkspaceId: number | null;
+}
+
+let inFlightMigration: Promise<GuestMigrationResult> | null = null;
+
+export function hasGuestArtifacts(): boolean {
+    const artifacts = readJson<Artifact[]>(GUEST_ARTIFACTS_KEY, []);
+    return artifacts.some((a) => a.type === "TEXT" || a.type === "LINK");
+}
+
+function clearGuestStorageIfEmpty(
+    remainingArtifacts: Artifact[],
+    remainingWorkspaces: Workspace[],
+): void {
+    try {
+        if (remainingArtifacts.length === 0) {
+            localStorage.removeItem(GUEST_ARTIFACTS_KEY);
+        } else {
+            localStorage.setItem(GUEST_ARTIFACTS_KEY, JSON.stringify(remainingArtifacts));
+        }
+
+        if (remainingWorkspaces.length === 0) {
+            localStorage.removeItem(GUEST_WORKSPACES_KEY);
+        } else {
+            localStorage.setItem(GUEST_WORKSPACES_KEY, JSON.stringify(remainingWorkspaces));
+        }
+    } catch {
+        // Ignore storage write errors
+    }
+}
+
+async function runGuestMigration(
+    apiRepo: WorkspaceRepository,
+): Promise<GuestMigrationResult> {
+    const guestWorkspaces = readJson<Workspace[]>(GUEST_WORKSPACES_KEY, []);
+    const guestArtifacts = readJson<Artifact[]>(GUEST_ARTIFACTS_KEY, []);
+    const migratableArtifacts = guestArtifacts.filter(
+        (a) => a.type === "TEXT" || a.type === "LINK",
+    );
+
+    if (migratableArtifacts.length === 0) {
+        return {
+            migratedArtifacts: 0,
+            failedArtifacts: 0,
+            primaryWorkspaceId: null,
+        };
+    }
+
+    const artifactsByWorkspace = new Map<number, Artifact[]>();
+    for (const artifact of migratableArtifacts) {
+        const group = artifactsByWorkspace.get(artifact.workspaceId) ?? [];
+        group.push(artifact);
+        artifactsByWorkspace.set(artifact.workspaceId, group);
+    }
+
+    const succeededArtifactKeys = new Set<string>();
+    const failedWorkspaceIds = new Set<number>();
+    let migratedArtifacts = 0;
+    let failedArtifacts = 0;
+    let primaryWorkspaceId: number | null = null;
+
+    for (const [guestWorkspaceId, group] of artifactsByWorkspace) {
+        const guestWorkspace = guestWorkspaces.find((w) => w.id === guestWorkspaceId);
+        const workspaceName = guestWorkspace?.name?.trim() || "Personal";
+
+        let targetWorkspace: Workspace;
+        try {
+            targetWorkspace = await apiRepo.createWorkspace(workspaceName);
+            if (primaryWorkspaceId === null) {
+                primaryWorkspaceId = targetWorkspace.id;
+            }
+        } catch {
+            failedWorkspaceIds.add(guestWorkspaceId);
+            failedArtifacts += group.length;
+            continue;
+        }
+
+        for (const artifact of group) {
+            const payload: CreateArtifactPayload =
+                artifact.type === "LINK"
+                    ? {
+                          type: "LINK",
+                          url: artifact.content.url,
+                          x: artifact.x,
+                          y: artifact.y,
+                      }
+                    : {
+                          type: "TEXT",
+                          text: artifact.type === "TEXT" ? artifact.content.text : "",
+                          x: artifact.x,
+                          y: artifact.y,
+                      };
+
+            try {
+                const created = await apiRepo.createArtifact(targetWorkspace.id, payload);
+                if (artifact.tint) {
+                    try {
+                        await apiRepo.updateArtifact(targetWorkspace.id, created.id, {
+                            tint: artifact.tint,
+                        });
+                    } catch {
+                        // Tint update is best-effort; keep migrated card
+                    }
+                }
+                succeededArtifactKeys.add(`${artifact.workspaceId}:${artifact.id}`);
+                migratedArtifacts += 1;
+            } catch {
+                failedWorkspaceIds.add(guestWorkspaceId);
+                failedArtifacts += 1;
+            }
+        }
+    }
+
+    const remainingArtifacts = migratableArtifacts.filter(
+        (a) => !succeededArtifactKeys.has(`${a.workspaceId}:${a.id}`),
+    );
+    const remainingWorkspaces = guestWorkspaces.filter((w) =>
+        failedWorkspaceIds.has(w.id),
+    );
+    clearGuestStorageIfEmpty(remainingArtifacts, remainingWorkspaces);
+
+    return {
+        migratedArtifacts,
+        failedArtifacts,
+        primaryWorkspaceId,
+    };
+}
+
+/**
+ * Uploads guest localStorage cards to the authenticated API account once.
+ * Uses an in-flight lock so React StrictMode double-mounts cannot duplicate cards.
+ * Any cards that fail to upload stay in localStorage for retry.
+ */
+export function migrateGuestDataToApi(
+    apiRepo: WorkspaceRepository = apiWorkspaceRepository,
+): Promise<GuestMigrationResult> {
+    if (inFlightMigration) {
+        return inFlightMigration;
+    }
+
+    inFlightMigration = runGuestMigration(apiRepo).finally(() => {
+        inFlightMigration = null;
+    });
+
+    return inFlightMigration;
+}
