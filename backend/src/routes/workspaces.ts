@@ -133,10 +133,9 @@ router.post(
     asyncHandler(async (req, res) => {
         const workspaceId = parseWorkspaceId(req.params.workspaceId);
         const { question, mode, artifactIds } = parseAskRequest(req.body);
-        const filters = filtersFromQuestion(question);
-        if (artifactIds) {
-            filters.artifactIds = artifactIds;
-        }
+        const filters: SearchFilters = artifactIds
+            ? { artifactIds }
+            : filtersFromQuestion(question);
 
         try {
             const result = await askWorkspace(
