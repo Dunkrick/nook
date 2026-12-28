@@ -677,6 +677,10 @@
         margin-bottom: var(--space-8);
     }
 
+    .auth-mobile-brand .auth-brand__mark {
+        filter: brightness(0) saturate(100%);
+    }
+
     .auth-mobile-brand .auth-wordmark {
         color: var(--text-heading);
     }
