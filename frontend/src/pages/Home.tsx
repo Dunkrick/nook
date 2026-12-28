@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import SelectionToolbar from "../components/SelectionToolbar"
-import { apiWorkspaceRepository, localWorkspaceRepository } from "../services/workspaceRepository";
-import { trackGuestEvent } from "../lib/guestMetrics";
+import {
+    apiWorkspaceRepository,
+    hasGuestArtifacts,
+    localWorkspaceRepository,
+    migrateGuestDataToApi,
+} from "../services/workspaceRepository";
 import type { Artifact, ArtifactUpdate, DraftArtifact, Position, TextArtifact, LinkArtifact, PolaroidArtifact } from "../types/artifacts";
 import { markPhotoAsNew } from "../lib/developingPhotos";
 import Wall from "../components/Wall"
@@ -50,7 +54,6 @@ export default function Home() {
     const user = getUser();
     const isGuest = !isAuthenticated();
     const repo = isGuest ? localWorkspaceRepository : apiWorkspaceRepository;
-    const hasTrackedFirstGuestCard = useRef(false);
     const [artifacts, setArtifacts] = useState<Artifact[]>([]);
     const [draftArtifact, setDraftArtifact] = useState<DraftArtifact | null>(null);
     const [selectedArtifactIds, setSelectedArtifactIds] = useState<number[]>([]);
@@ -177,8 +180,6 @@ export default function Home() {
 
         setArtifacts((current) => [...current, optimisticArtifact]);
 
-        const isFirstGuestCard = isGuest && artifacts.length === 0 && !hasTrackedFirstGuestCard.current;
-
         try {
             const savedArtifact = await repo.createArtifact(activeWorkspace.id, {
                 type: "TEXT",
@@ -186,10 +187,6 @@ export default function Home() {
                 x: position.x,
                 y: position.y,
             });
-            if (isFirstGuestCard) {
-                hasTrackedFirstGuestCard.current = true;
-                trackGuestEvent("guest_first_card_added");
-            }
 
             let finalArtifact = savedArtifact;
             if (defaultTint) {
@@ -303,8 +300,6 @@ export default function Home() {
 
         setDraftArtifact(null);
 
-        const isFirstGuestCard = isGuest && artifacts.length === 0 && !hasTrackedFirstGuestCard.current;
-
         try {
             const savedArtifact = await repo.createArtifact(
                 activeWorkspace.id,
@@ -315,10 +310,6 @@ export default function Home() {
                     y: draftArtifact.y,
                 }
             );
-            if (isFirstGuestCard) {
-                hasTrackedFirstGuestCard.current = true;
-                trackGuestEvent("guest_first_card_added");
-            }
 
             let finalArtifact = savedArtifact;
             if (defaultTint) {
@@ -453,9 +444,19 @@ export default function Home() {
     useEffect(() => {
     async function initialize() {
         setIsWorkspaceReady(false);
-        if (isGuest) {
-            trackGuestEvent("guest_wall_opened");
+        let preferredWorkspaceId = getActiveWorkspaceId();
+
+        if (!isGuest && hasGuestArtifacts()) {
+            const migration = await migrateGuestDataToApi(repo);
+            if (migration.primaryWorkspaceId !== null) {
+                preferredWorkspaceId = migration.primaryWorkspaceId;
+                setActiveWorkspaceId(migration.primaryWorkspaceId);
+            }
+            if (migration.failedArtifacts > 0) {
+                setSaveError("Some guest cards could not be saved yet. Reload to try again.");
+            }
         }
+
         const fetchedWorkspaces = await repo.getWorkspaces();
         setWorkspaces(fetchedWorkspaces);
         if (fetchedWorkspaces.length === 0) {
@@ -464,9 +465,9 @@ export default function Home() {
             return;
         }
 
-        const savedWorkspaceId = getActiveWorkspaceId();
-
-        const workspace = fetchedWorkspaces.find((workspace) => workspace.id === savedWorkspaceId) ?? fetchedWorkspaces[0];
+        const workspace =
+            fetchedWorkspaces.find((workspace) => workspace.id === preferredWorkspaceId) ??
+            fetchedWorkspaces[0];
 
         setActiveWorkspace(workspace);
         setActiveWorkspaceId(workspace.id);

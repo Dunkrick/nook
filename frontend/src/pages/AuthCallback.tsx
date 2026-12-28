@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { setToken, setUser } from "../lib/storage";
-import { trackGuestEvent } from "../lib/guestMetrics";
 import type { User } from "../types/auth";
 
 export default function AuthCallback() {
@@ -22,7 +21,6 @@ export default function AuthCallback() {
         }
 
         setToken(token);
-        trackGuestEvent("guest_to_registered");
 
         if (userParam) {
             try {
