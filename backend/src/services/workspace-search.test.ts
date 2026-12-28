@@ -132,6 +132,15 @@ describe("rankArtifacts", () => {
         expect(rankArtifacts([releaseText, unrelatedText], { artifactIds: [] }, now))
             .toEqual([]);
     });
+
+    it("keeps explicitly selected artifacts even when query terms do not match", () => {
+        const groceries = artifact(20, "TEXT", { text: "buy groceries tomorrow" }, now);
+
+        expect(rankArtifacts([groceries, releaseText], {
+            terms: ["challenge", "assumptions"],
+            artifactIds: [20],
+        }, now).map((hit) => hit.artifact.id)).toEqual([20]);
+    });
 });
 
 describe("searchWorkspace", () => {

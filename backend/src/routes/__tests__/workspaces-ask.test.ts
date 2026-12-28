@@ -240,7 +240,6 @@ describe("POST /workspaces/:workspaceId/ask", () => {
 
         expect(res.status).toBe(200);
         expect(searchWorkspace).toHaveBeenCalledWith(5, 10, {
-            terms: ["am", "missing"],
             artifactIds: [12, 15],
         });
         expect(generate.mock.calls[0][0].systemInstruction).toContain("hidden assumptions");

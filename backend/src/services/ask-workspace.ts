@@ -236,7 +236,9 @@ async function answerWithTools(
             return deterministicFallback(userId, workspaceId, question, filters, llmClient, mode);
         }
 
-        const scopedFilters = filters.artifactIds ? { ...toolFilters, artifactIds: filters.artifactIds } : toolFilters;
+        const scopedFilters = filters.artifactIds
+            ? { ...toolFilters, artifactIds: filters.artifactIds, terms: undefined }
+            : toolFilters;
         const hits = await searchWorkspace(userId, workspaceId, scopedFilters);
         if (hits === null) return null;
         didSearch = true;

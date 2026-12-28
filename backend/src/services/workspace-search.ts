@@ -97,7 +97,9 @@ export function rankArtifacts(
         const titleTokens = new Set(tokenize(searchableTitle(artifact)));
         const bodyTokens = new Set(tokenize(searchableBody(artifact)));
         const matchedTerms = queryTerms.filter((term) => titleTokens.has(term) || bodyTokens.has(term));
-        if (queryTerms.length > 0 && matchedTerms.length === 0) return [];
+        // When the user explicitly selected artifactIds, keep them even if the
+        // question shares no literal keywords (e.g. "Challenge my assumptions").
+        if (!idFilter && queryTerms.length > 0 && matchedTerms.length === 0) return [];
 
         const titleMatches = matchedTerms.filter((term) => titleTokens.has(term)).length;
         const bodyMatches = matchedTerms.filter((term) => bodyTokens.has(term)).length;
