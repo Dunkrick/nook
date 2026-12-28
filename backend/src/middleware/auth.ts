@@ -20,7 +20,14 @@ export function authenticate(
         );
     }
     //Extract the token
-    const token = authHeader.split(" ")[1];
+    const token = authHeader.slice("Bearer ".length).trim();
+    if (!token) {
+        throw new ValidationError(
+            "Authentication required",
+            401
+        );
+    }
+
     //Read the secret
     const secret = env.JWT_SECRET;
 
@@ -29,13 +36,31 @@ export function authenticate(
     }
 
     //verify the token
-    const payload = jwt.verify(token, secret) as {
-        userId: number;
-    };
+    let payload: unknown;
+    try {
+        payload = jwt.verify(token, secret);
+    } catch {
+        throw new ValidationError(
+            "Invalid or expired token",
+            401
+        );
+    }
+
+    const userId =
+        typeof payload === "object" && payload !== null
+            ? (payload as { userId?: unknown }).userId
+            : undefined;
+
+    if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0) {
+        throw new ValidationError(
+            "Invalid or expired token",
+            401
+        );
+    }
 
     //attach user payload to request
     req.user = {
-        id: payload.userId,
+        id: userId,
     };
 
     //continue
