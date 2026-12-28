@@ -17,6 +17,13 @@ export async function register(credentials: AuthCredentials): Promise<AuthRespon
     return data;
 }
 
+export async function exchangeOAuthCode(code: string): Promise<AuthResponse> {
+    const data = (await api.post("/auth/oauth/exchange", { code })) as AuthResponse;
+    setToken(data.token);
+    setUser(data.user);
+    return data;
+}
+
 export function isAuthenticated() {
     return !!getToken();
 }

@@ -78,13 +78,24 @@ export async function authenticateOAuthUser(
         return createAuthResponse(existingOAuth.user);
     }
 
+    const normalizedEmail = profile.email.trim().toLowerCase();
+
     // 2. Check if a user with this verified email already exists
     let user = await prisma.user.findUnique({
-        where: { email: profile.email },
+        where: { email: normalizedEmail },
     });
 
     if (user) {
-        // Link this OAuth account to the existing user
+        // Option A: refuse auto-linking OAuth logins to existing password accounts
+        // because password signup emails are not verified (prevents pre-account takeover).
+        if (user.passwordHash) {
+            throw new ValidationError(
+                "An account with this email already exists. Sign in with your password instead.",
+                409
+            );
+        }
+
+        // Link this OAuth account to the existing verified social-only user
         await prisma.oAuthAccount.create({
             data: {
                 userId: user.id,
@@ -98,7 +109,7 @@ export async function authenticateOAuthUser(
     // 3. Create a brand new user and link the OAuth account
     user = await prisma.user.create({
         data: {
-            email: profile.email,
+            email: normalizedEmail,
             name: profile.name?.trim() || "Friend",
             passwordHash: null,
             oauthAccounts: {
@@ -136,8 +147,9 @@ export async function handleGoogleCallback(code: string): Promise<AuthResponse> 
 
     if (!tokenResponse.ok) {
         const errorText = await tokenResponse.text();
+        console.error("Google OAuth token exchange failed:", errorText);
         throw new ValidationError(
-            `Failed to exchange Google authorization code: ${errorText}`,
+            "Failed to complete Google authentication.",
             400
         );
     }

@@ -26,7 +26,7 @@ services:
       - FRONTEND_URL=${FRONTEND_URL:-https://nookmy.vercel.app}
       - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
       - AWS_REGION=${AWS_REGION:-ap-south-1}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
@@ -40,6 +40,8 @@ services:
       - STORAGE_PROVIDER=${STORAGE_PROVIDER:-local}
       - API_KEY=${API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.6-flash}
+    volumes:
+      - uploads_data:/app/public/uploads
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -58,7 +60,7 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET}
       - RABBITMQ_URL=amqp://rabbitmq:5672
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
       - AWS_REGION=${AWS_REGION:-ap-south-1}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
@@ -69,3 +71,4 @@ services:
 
 volumes:
   rabbitmq_data:
+  uploads_data:

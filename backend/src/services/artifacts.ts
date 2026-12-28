@@ -6,6 +6,7 @@ import {
 } from "../types/artifacts.js";
 import { Prisma, ArtifactType } from "../generated/prisma/client.js";
 import { ValidationError } from "../lib/error.js";
+import type { ObjectStorage } from "../storage/object-storage.js";
 
 function assertOwnedImageKey(imageKey: string, userId: number) {
     const prefix = `uploads/users/${userId}/`;
@@ -89,15 +90,27 @@ export async function deleteArtifact(
     id: number,
     userId: number,
     workspaceId: number,
+    storage?: ObjectStorage,
 ) {
     try {
-        await prisma.artifact.delete({
+        const deleted = await prisma.artifact.delete({
             where: {
                 id,
                 userId,
                 workspaceId,
             },
         });
+
+        if (storage && deleted.type === "POLAROID") {
+            const imageKey = (deleted.content as { imageKey?: unknown } | null)?.imageKey;
+            if (typeof imageKey === "string" && imageKey.startsWith(`uploads/users/${userId}/`)) {
+                try {
+                    await storage.delete(imageKey);
+                } catch (storageError) {
+                    console.error("Failed to delete artifact image:", storageError);
+                }
+            }
+        }
 
         return { id };
     } catch (error) {

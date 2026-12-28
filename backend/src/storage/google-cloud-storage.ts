@@ -47,4 +47,9 @@ export class GoogleCloudStorage implements ObjectStorage {
 
         return url;
     }
+
+    async delete(key: string): Promise<void> {
+        const bucket = storage.bucket(this.bucketName);
+        await bucket.file(key).delete({ ignoreNotFound: true });
+    }
 }
