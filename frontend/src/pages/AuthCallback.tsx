@@ -1,38 +1,40 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { setToken, setUser } from "../lib/storage";
-import type { User } from "../types/auth";
+import { exchangeOAuthCode } from "../services/auth";
 
 export default function AuthCallback() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const hasExchanged = useRef(false);
 
     const errorParam = searchParams.get("error");
-    const token = searchParams.get("token");
-    const userParam = searchParams.get("user");
+    const code = searchParams.get("code");
+    const [exchangeError, setExchangeError] = useState<string | null>(null);
 
     const error =
         errorParam ||
-        (!token ? "No authentication token received." : null);
+        exchangeError ||
+        (!code ? "No authentication code received." : null);
 
     useEffect(() => {
-        if (!token || errorParam) {
+        if (!code || errorParam || hasExchanged.current) {
             return;
         }
 
-        setToken(token);
+        hasExchanged.current = true;
 
-        if (userParam) {
-            try {
-                const user = JSON.parse(userParam) as User;
-                setUser(user);
-            } catch {
-                // If user serialization fails, session remains authenticated via token
-            }
-        }
-
-        navigate("/home", { replace: true });
-    }, [token, errorParam, userParam, navigate]);
+        void exchangeOAuthCode(code)
+            .then(() => {
+                navigate("/home", { replace: true });
+            })
+            .catch((err: unknown) => {
+                setExchangeError(
+                    err instanceof Error
+                        ? err.message
+                        : "Sign in failed. Please try again."
+                );
+            });
+    }, [code, errorParam, navigate]);
 
     if (error) {
         return (

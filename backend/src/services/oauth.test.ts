@@ -72,7 +72,7 @@ describe("authenticateOAuthUser", () => {
         expect(findUniqueUser).not.toHaveBeenCalled();
     });
 
-    it("links provider to existing user when email matches", async () => {
+    it("refuses to auto-link OAuth provider to an existing password account (Option A)", async () => {
         findUniqueOAuth.mockResolvedValue(null);
         findUniqueUser.mockResolvedValue({
             id: 10,
@@ -80,9 +80,37 @@ describe("authenticateOAuthUser", () => {
             email: "match@example.com",
             passwordHash: "hash123",
         });
+
+        await expect(
+            authenticateOAuthUser({
+                provider: "github",
+                providerUserId: "gh-999",
+                email: "Match@Example.com",
+                name: "GH Name",
+                emailVerified: true,
+            })
+        ).rejects.toMatchObject({
+            statusCode: 409,
+            message: "An account with this email already exists. Sign in with your password instead.",
+        });
+
+        expect(findUniqueUser).toHaveBeenCalledWith({
+            where: { email: "match@example.com" },
+        });
+        expect(createOAuth).not.toHaveBeenCalled();
+    });
+
+    it("links provider to existing social-only user when email matches", async () => {
+        findUniqueOAuth.mockResolvedValue(null);
+        findUniqueUser.mockResolvedValue({
+            id: 11,
+            name: "Social User",
+            email: "social@example.com",
+            passwordHash: null,
+        });
         createOAuth.mockResolvedValue({
             id: 2,
-            userId: 10,
+            userId: 11,
             provider: "github",
             providerUserId: "gh-999",
         });
@@ -90,19 +118,19 @@ describe("authenticateOAuthUser", () => {
         const result = await authenticateOAuthUser({
             provider: "github",
             providerUserId: "gh-999",
-            email: "match@example.com",
+            email: "social@example.com",
             name: "GH Name",
             emailVerified: true,
         });
 
         expect(createOAuth).toHaveBeenCalledWith({
             data: {
-                userId: 10,
+                userId: 11,
                 provider: "github",
                 providerUserId: "gh-999",
             },
         });
-        expect(result.user.id).toBe(10);
+        expect(result.user.id).toBe(11);
     });
 
     it("creates new user and links provider if account does not exist", async () => {
