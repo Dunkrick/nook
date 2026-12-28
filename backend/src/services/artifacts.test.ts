@@ -188,6 +188,13 @@ describe("updateArtifact", () => {
     });
 
     it("updates an artifact for the owning user and workspace", async () => {
+        findArtifact.mockResolvedValue({
+            id: 55,
+            userId: 8,
+            workspaceId: 10,
+            type: "TEXT",
+            content: { text: "old" },
+        });
         update.mockResolvedValue({
             id: 55,
             userId: 8,
@@ -526,30 +533,27 @@ describe("updateArtifact", () => {
         expect(update).not.toHaveBeenCalled();
     });
 
-    it("does not read the artifact for a text update", async () => {
-        update.mockResolvedValue({
+    it("rejects a text update on a non-text artifact", async () => {
+        findArtifact.mockResolvedValue({
             id: 55,
             userId: 8,
             workspaceId: 10,
-            type: "TEXT",
-            content: {
-                text: "updated",
-            },
-            x: 0,
-            y: 0,
-            zIndex: 0,
-            createdAt: new Date(),
-            updatedAt: new Date(),
+            type: "POLAROID",
+            content: { imageKey: "uploads/users/8/photo.jpg" },
         });
 
-        await updateArtifact({
-            id: 55,
-            userId: 8,
-            workspaceId: 10,
-            text: "updated",
+        await expect(
+            updateArtifact({
+                id: 55,
+                userId: 8,
+                workspaceId: 10,
+                text: "overwrite",
+            }),
+        ).rejects.toMatchObject({
+            statusCode: 400,
         });
 
-        expect(findArtifact).not.toHaveBeenCalled();
+        expect(update).not.toHaveBeenCalled();
     });
 
     it("updates the artifact tint", async () => {

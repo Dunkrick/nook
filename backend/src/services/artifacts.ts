@@ -136,6 +136,24 @@ export async function updateArtifact(
     } = {};
 
     if (input.text !== undefined) {
+        const existing = await prisma.artifact.findFirst({
+            where: {
+                id: input.id,
+                userId: input.userId,
+                workspaceId: input.workspaceId,
+            },
+        });
+
+        if (!existing) {
+            return null;
+        }
+
+        if (existing.type !== "TEXT") {
+            throw new ValidationError(
+                "Only text artifacts can have text updated."
+            );
+        }
+
         data.content = {
             text: input.text,
         };

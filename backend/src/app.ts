@@ -3,7 +3,7 @@ import cors from "cors";
 import { env } from "./config/env.js";
 import workspaceRouter from "./routes/workspaces.js";
 import authRouter from "./routes/auth.js";
-import { errorHandler } from "./lib/error.js";
+import { errorHandler, ValidationError } from "./lib/error.js";
 import prisma from "./prisma.js";
 import uploadRouter from "./routes/uploads.js";
 import artifactRouter from "./routes/artifacts.js";
@@ -28,7 +28,7 @@ app.use(
       }
 
       console.error("Blocked CORS Origin:", origin);
-      return callback(new Error("Not allowed by CORS"));
+      return callback(new ValidationError("Not allowed by CORS", 403));
     },
     credentials: true,
   })
@@ -70,16 +70,6 @@ app.get("/health", async (_req, res) => {
 
 app.get("/", (_req, res) => {
   res.send("Hello from Nook!");
-});
-
-app.get("/crash", async (_req, res) => {
-  res.status(500).json({
-    success: false,
-    error: {
-      message: "Something went wrong!",
-      code: "INTERNAL_SERVER_ERROR",
-    },
-  });
 });
 
 app.use(errorHandler);

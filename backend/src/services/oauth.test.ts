@@ -185,6 +185,6 @@ describe("loginUser password guard", () => {
                 email: "social@example.com",
                 password: "anypassword",
             })
-        ).rejects.toThrow("This account uses social sign-in");
+        ).rejects.toThrow("Invalid email or password");
     });
 });

@@ -28,6 +28,20 @@ export function errorHandler(
         });
     }
 
+    if (
+        error instanceof SyntaxError &&
+        "status" in error &&
+        error.status === 400 &&
+        "body" in error
+    ) {
+        return res.status(400).json({
+            success: false,
+            error: {
+                message: "Invalid JSON request body.",
+            },
+        });
+    }
+
     if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
         return res.status(413).json({
             success: false,
