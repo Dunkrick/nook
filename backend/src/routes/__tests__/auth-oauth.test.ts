@@ -63,7 +63,9 @@ describe("OAuth routes security", () => {
         });
         const app = createTestApp();
 
-        const startRes = await request(app).get("/auth/google");
+        const startRes = await request(app)
+            .get("/auth/google")
+            .set("Origin", "http://localhost:5173");
         const setCookieHeader = (startRes.headers["set-cookie"] as unknown as string[])[0];
         const cookiePair = setCookieHeader.split(";")[0];
         const state = new URL(startRes.headers.location).searchParams.get("state")!;
