@@ -2,6 +2,7 @@ import {
     S3Client,
     PutObjectCommand,
     GetObjectCommand,
+    DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { ObjectStorage, StoredObject } from "./object-storage.js";
@@ -77,5 +78,14 @@ export class S3Storage implements ObjectStorage {
         return getSignedUrl(this.client, command, {
             expiresIn: expiresInSeconds,
         });
+    }
+
+    async delete(key: string): Promise<void> {
+        await this.client.send(
+            new DeleteObjectCommand({
+                Bucket: this.bucketName,
+                Key: key,
+            }),
+        );
     }
 }

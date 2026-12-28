@@ -20,6 +20,7 @@ describe("getArtifactImageUrl", () => {
         return {
             upload: vi.fn(),
             getSignedReadUrl: vi.fn(),
+            delete: vi.fn(),
         };
     }
 

@@ -8,6 +8,7 @@ import {
     getWorkspaceArtifacts
 } from "../services/workspaces.js";
 import { createArtifact, updateArtifact, deleteArtifact } from "../services/artifacts.js";
+import { getObjectStorage } from "../storage/storage-factory.js";
 
 import { authenticate } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/async.js";
@@ -46,6 +47,7 @@ function filtersFromQuestion(question: string): SearchFilters {
 }
 
 const router = express.Router();
+const storage = getObjectStorage();
 
 router.get(
     "/",
@@ -243,7 +245,7 @@ router.delete(
     asyncHandler(async (req, res) => {
         const id = Number(req.params.id);
         const workspaceId = parseWorkspaceId(req.params.workspaceId);
-        const deletedArtifact = await deleteArtifact(id, req.user.id, workspaceId);
+        const deletedArtifact = await deleteArtifact(id, req.user.id, workspaceId, storage);
 
         if (!deletedArtifact) {
             return res.status(404).json({
