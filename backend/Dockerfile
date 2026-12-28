@@ -33,6 +33,10 @@ RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
 
+RUN mkdir -p /app/public/uploads && chown -R node:node /app
+
+USER node
+
 EXPOSE 3003
 
 CMD ["node", "dist/server.js"]

@@ -15,8 +15,7 @@
     "setup": "prisma generate && prisma migrate dev",
     "worker": "node dist/queue/github-worker.js",
     "dev:worker": "tsx src/queue/github-worker.ts",
-    "lint": "...",
-    "format": "..."
+    "lint": "tsc --noEmit"
   },
   "engines": {
     "node": "22.x"

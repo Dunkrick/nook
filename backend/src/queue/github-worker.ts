@@ -1,3 +1,4 @@
+import type { ConfirmChannel, ConsumeMessage } from "amqplib";
 import { getRabbitChannel } from "./rabbitmq.js";
 import { env } from "../config/env.js";
 import {
@@ -40,8 +41,8 @@ type GithubEvent = {
 
 
 export async function handleGithubMessage(
-  message: any, // using any here temporarily to avoid adding amqplib imports for now
-  channel: any
+  message: ConsumeMessage | null,
+  channel: Pick<ConfirmChannel, "sendToQueue" | "waitForConfirms" | "ack">
 ) {
   if (!message) {
     return;
