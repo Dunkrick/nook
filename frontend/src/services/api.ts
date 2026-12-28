@@ -1,6 +1,18 @@
-import { getToken } from "../lib/storage";
+import { getToken, removeToken, removeUser } from "../lib/storage";
 
 export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3003").replace(/\/$/, "");
+
+const AUTH_ENDPOINTS = new Set([
+    "/auth/login",
+    "/auth/register",
+    "/api/auth/login",
+    "/api/auth/register",
+]);
+
+function isAuthEndpoint(endpoint: string): boolean {
+    const path = endpoint.split("?")[0];
+    return AUTH_ENDPOINTS.has(path);
+}
 
 interface RequestOptions {
     body?: unknown;
@@ -10,6 +22,7 @@ interface RequestOptions {
 //private helper function to process the enpoint requests
 async function request(method: string, endpoint: string, options?: RequestOptions) {
     const token = getToken();
+    const shouldClearSession = Boolean(token) && !isAuthEndpoint(endpoint);
 
     const headers: Record<string, string> = {};
 
@@ -41,6 +54,14 @@ async function request(method: string, endpoint: string, options?: RequestOption
         `${API_URL}${endpoint}`,
         fetchOptions
     );
+
+    if (response.status === 401 && shouldClearSession) {
+        removeToken();
+        removeUser();
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+            window.location.replace("/login");
+        }
+    }
 
     const contentType =
         response.headers.get("content-type");

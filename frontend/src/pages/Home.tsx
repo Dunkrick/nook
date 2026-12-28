@@ -63,6 +63,8 @@ export default function Home() {
     const [isInsightOpen, setIsInsightOpen] = useState(false);
     const [creationPosition, setCreationPosition] = useState<Position | null>(null);
     const [isWorkspaceReady, setIsWorkspaceReady] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [loadAttempt, setLoadAttempt] = useState(0);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [editingArtifactId, setEditingArtifactId] = useState<number | null>(null);
 
@@ -442,45 +444,58 @@ export default function Home() {
     }
     
     useEffect(() => {
-    async function initialize() {
-        setIsWorkspaceReady(false);
-        let preferredWorkspaceId = getActiveWorkspaceId();
+        let cancelled = false;
 
-        if (!isGuest && hasGuestArtifacts()) {
-            const migration = await migrateGuestDataToApi(repo);
-            if (migration.primaryWorkspaceId !== null) {
-                preferredWorkspaceId = migration.primaryWorkspaceId;
-                setActiveWorkspaceId(migration.primaryWorkspaceId);
-            }
-            if (migration.failedArtifacts > 0) {
-                setSaveError("Some guest cards could not be saved yet. Reload to try again.");
+        async function initialize() {
+            try {
+                let preferredWorkspaceId = getActiveWorkspaceId();
+
+                if (!isGuest && hasGuestArtifacts()) {
+                    const migration = await migrateGuestDataToApi(repo);
+                    if (cancelled) return;
+                    if (migration.primaryWorkspaceId !== null) {
+                        preferredWorkspaceId = migration.primaryWorkspaceId;
+                        setActiveWorkspaceId(migration.primaryWorkspaceId);
+                    }
+                    if (migration.failedArtifacts > 0) {
+                        setSaveError("Some guest cards could not be saved yet. Reload to try again.");
+                    }
+                }
+
+                const fetchedWorkspaces = await repo.getWorkspaces();
+                if (cancelled) return;
+
+                setWorkspaces(fetchedWorkspaces);
+                if (fetchedWorkspaces.length === 0) {
+                    setArtifacts([]);
+                    setIsWorkspaceReady(true);
+                    return;
+                }
+
+                const workspace =
+                    fetchedWorkspaces.find((item) => item.id === preferredWorkspaceId) ??
+                    fetchedWorkspaces[0];
+
+                const fetchedArtifacts = await repo.getWorkspaceArtifacts(workspace.id);
+                if (cancelled) return;
+
+                setActiveWorkspace(workspace);
+                setActiveWorkspaceId(workspace.id);
+                setArtifacts(fetchedArtifacts);
+                setIsWorkspaceReady(true);
+            } catch (error) {
+                if (cancelled) return;
+                console.error(error);
+                setLoadError("Couldn't load your workspace. Check your connection and try again.");
+                setIsWorkspaceReady(true);
             }
         }
 
-        const fetchedWorkspaces = await repo.getWorkspaces();
-        setWorkspaces(fetchedWorkspaces);
-        if (fetchedWorkspaces.length === 0) {
-            setArtifacts([]);
-            setIsWorkspaceReady(true);
-            return;
-        }
-
-        const workspace =
-            fetchedWorkspaces.find((workspace) => workspace.id === preferredWorkspaceId) ??
-            fetchedWorkspaces[0];
-
-        setActiveWorkspace(workspace);
-        setActiveWorkspaceId(workspace.id);
-
-        const fetchedArtifacts = await repo.getWorkspaceArtifacts(workspace.id);
-
-        setArtifacts(fetchedArtifacts);
-        setIsWorkspaceReady(true);
-    }
-
-    initialize();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        void initialize();
+        return () => {
+            cancelled = true;
+        };
+    }, [isGuest, repo, loadAttempt]);
 
     useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -535,17 +550,29 @@ export default function Home() {
 
 async function handleWorkspaceChange(workspace: Workspace) {
     setIsWorkspaceReady(false);
-    setActiveWorkspace(workspace);
-    setActiveWorkspaceId(workspace.id);
+    setSaveError(null);
 
-    setSelectedArtifactIds([]);
-    setDraftArtifact(null);
-    setCreationPosition(null);
+    try {
+        const fetchedArtifacts = await repo.getWorkspaceArtifacts(workspace.id);
 
-    const fetchedArtifacts = await repo.getWorkspaceArtifacts(workspace.id);
+        setActiveWorkspace(workspace);
+        setActiveWorkspaceId(workspace.id);
 
-    setArtifacts(fetchedArtifacts);
-    setIsWorkspaceReady(true);
+        setSelectedArtifactIds([]);
+        setEditingArtifactId(null);
+        setDraftArtifact(null);
+        setCreationPosition(null);
+
+        setArtifacts(fetchedArtifacts);
+    } catch (error) {
+        console.error(error);
+        setSaveError("Couldn't open that workspace. Try again.");
+        setTimeout(() => {
+            setSaveError(null);
+        }, 3000);
+    } finally {
+        setIsWorkspaceReady(true);
+    }
 }
 
 async function handleUpdateArtifact(
@@ -598,13 +625,28 @@ async function handleUpdateArtifact(
 }
 
 async function handleDeleteArtifact(id: number) {
-    if(!activeWorkspace) return;
-    
-    // Call the repository to delete
-    await repo.deleteArtifact(activeWorkspace.id, id);
-    
-    // Filter it out of our local React state
-    setArtifacts((currentArtifacts) => currentArtifacts.filter((artifact) => artifact.id !== id));
+    if (!activeWorkspace) return;
+    setSaveError(null);
+
+    try {
+        // Call the repository to delete
+        await repo.deleteArtifact(activeWorkspace.id, id);
+
+        // Filter it out of our local React state and clear stale selection/edit state
+        setArtifacts((currentArtifacts) =>
+            currentArtifacts.filter((artifact) => artifact.id !== id)
+        );
+        setSelectedArtifactIds((current) =>
+            current.filter((selectedId) => selectedId !== id)
+        );
+        setEditingArtifactId((current) => (current === id ? null : current));
+    } catch (error) {
+        console.error(error);
+        setSaveError("Couldn't delete that. Please try again.");
+        setTimeout(() => {
+            setSaveError(null);
+        }, 3000);
+    }
 }
 
 function toggleArtifactSelection(artifactId: number) {
@@ -730,12 +772,32 @@ function handleEvidenceClick(artifactId: number) {
                 />
             )}
             {!activeWorkspace ? (
-                <FirstWorkspace
-                    userName={user?.name ?? "there"}
-                    isGuest={isGuest}
-                    onSignIn={() => navigate("/login")}
-                    onCreate={handleCreateWorkspace}
-                />
+                loadError ? (
+                    <section className="nook-first-workspace" role="alert">
+                        <div className="nook-first-workspace__card">
+                            <h1>Couldn't load your workspace</h1>
+                            <p>{loadError}</p>
+                            <button
+                                type="button"
+                                className="nook-button"
+                                onClick={() => {
+                                    setLoadError(null);
+                                    setIsWorkspaceReady(false);
+                                    setLoadAttempt((attempt) => attempt + 1);
+                                }}
+                            >
+                                Try again
+                            </button>
+                        </div>
+                    </section>
+                ) : (
+                    <FirstWorkspace
+                        userName={user?.name ?? "there"}
+                        isGuest={isGuest}
+                        onSignIn={() => navigate("/login")}
+                        onCreate={handleCreateWorkspace}
+                    />
+                )
             ) : (
                 <>
                     <Viewport>
