@@ -1,10 +1,18 @@
 import { Router } from "express";
+import { env } from "../config/env.js";
 import { verifyGithubWebhook } from "../middleware/github-webhooks.js";
 import { publishGithubEvent } from "../queue/github-producer.js";
 
 const router = Router();
 
 router.post("/", verifyGithubWebhook, async (req, res) => {
+  if (!env.RABBITMQ_URL) {
+    res.status(503).json({
+      error: "GitHub webhook queue is not configured.",
+    });
+    return;
+  }
+
   const deliveryId = req.header("X-GitHub-Delivery");
   const event = req.header("X-GitHub-Event");
 

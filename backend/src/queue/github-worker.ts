@@ -1,4 +1,5 @@
 import { getRabbitChannel } from "./rabbitmq.js";
+import { env } from "../config/env.js";
 import {
   GITHUB_DLQ,
   GITHUB_QUEUE,
@@ -227,6 +228,10 @@ export async function startWorker() {
 }
 
 if (process.env.NODE_ENV !== "test") {
+  if (!env.RABBITMQ_URL) {
+    console.error("Missing required environment variable for worker: RABBITMQ_URL");
+    process.exit(1);
+  }
   startWorker().catch((error) => {
     console.error("Worker failed to start:", error);
     process.exit(1);
