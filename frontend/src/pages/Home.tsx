@@ -110,13 +110,13 @@ export default function Home() {
 
         const offset =
             artifacts.filter(
-                (a) => a.x >= artifact.x + 260 && a.x <= artifact.x + 340
+                (a) => a.x >= artifact.x + 400 && a.x <= artifact.x + 480
             ).length * 32;
 
         setDraftArtifact({
             type: "TEXT",
             text: "",
-            x: artifact.x + 280,
+            x: artifact.x + 428,
             y: artifact.y + offset,
         });
     }
@@ -244,10 +244,10 @@ export default function Home() {
 
         const offset =
             artifacts.filter(
-                (a) => a.x >= anchor.x + 260 && a.x <= anchor.x + 340
+                (a) => a.x >= anchor.x + 400 && a.x <= anchor.x + 480
             ).length * 32;
         await persistTextArtifact(trimmed, {
-            x: anchor.x + 280,
+            x: anchor.x + 428,
             y: anchor.y + offset,
         });
     }
@@ -742,6 +742,7 @@ function handleEvidenceClick(artifactId: number) {
                 artifacts={artifacts}
                 workspace={activeWorkspace}
                 isReady={isWorkspaceReady}
+                onAdd={handleCreateDraft}
             />
         <WorkspaceShell>
             <FloatingToolbar

@@ -87,6 +87,7 @@
   letter-spacing: 0.04em;
   opacity: 0;
   pointer-events: none;
+  user-select: none;
   transition: opacity var(--motion-lift);
 }
 

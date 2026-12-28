@@ -440,3 +440,73 @@ kbd {
         transform: translate(0, -50%);
     }
 }
+
+.nook-canvas-actions {
+    position: fixed;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: var(--z-toolbar);
+    display: none;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.nook-canvas-actions__btn {
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: var(--line-ink);
+    border-radius: var(--radius-0);
+    background: var(--color-artifact);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: var(--type-label-size);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+}
+
+.nook-canvas-actions__btn--primary {
+    background: var(--border-strong);
+    color: var(--text-on-dark);
+}
+
+.nook-canvas-actions__btn:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--space-1);
+}
+
+@media (max-width: 760px) {
+    .nook-viewport__hint {
+        display: none;
+    }
+
+    .nook-canvas-actions {
+        display: inline-flex;
+    }
+
+    .nook-color-dashboard {
+        top: auto;
+        right: auto;
+        bottom: var(--space-4);
+        left: var(--space-4);
+        transform: none;
+        flex-direction: row;
+        align-items: center;
+        min-width: 0;
+        padding: var(--space-2);
+        animation: none;
+    }
+
+    .nook-color-dashboard__header {
+        display: none;
+    }
+
+    .nook-color-dashboard__palette {
+        flex-direction: row;
+        gap: var(--space-1);
+    }
+
+    .nook-color-dashboard__swatch {
+        width: 24px;
+        height: 24px;
+    }
+}

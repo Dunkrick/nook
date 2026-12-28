@@ -2,29 +2,43 @@ import { useCallback, useEffect, useRef } from "react";
 import { useCanvasCamera } from "../hooks/useCanvasCamera";
 import { getArtifactCardSize, getCameraFrame } from "../lib/canvas";
 import {
+    fromRenderPosition,
     getWorkspaceHome,
     toRenderPosition,
 } from "../lib/workspace";
-import type { Artifact } from "../types/artifacts";
+import type { Artifact, Position } from "../types/artifacts";
 import type { Workspace } from "../services/workspaces";
 
-const VIEWPORT_INSETS = {
+const DESKTOP_VIEWPORT_INSETS = {
     paddingTop: 84,
     paddingLeft: 84,
     paddingBottom: 64,
     paddingRight: 64,
 };
 
+const MOBILE_VIEWPORT_INSETS = {
+    paddingTop: 88,
+    paddingLeft: 16,
+    paddingBottom: 88,
+    paddingRight: 16,
+};
+
+function getViewportInsets(width: number) {
+    return width <= 760 ? MOBILE_VIEWPORT_INSETS : DESKTOP_VIEWPORT_INSETS;
+}
+
 interface Props {
     artifacts: Artifact[];
     workspace: Workspace | null;
     isReady: boolean;
+    onAdd?: (position: Position) => void;
 }
 
 export default function CanvasController({
     artifacts,
     workspace,
     isReady,
+    onAdd,
 }: Props) {
     const camera = useCanvasCamera();
     const focusedWorkspaceId = useRef<number | null>(null);
@@ -44,11 +58,13 @@ export default function CanvasController({
                 return { x: artifact.x, y: artifact.y, ...size };
             });
 
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
             const cameraFrame = getCameraFrame(
                 cards,
-                { width: window.innerWidth, height: window.innerHeight },
+                { width: viewportWidth, height: viewportHeight },
                 {
-                    ...VIEWPORT_INSETS,
+                    ...getViewportInsets(viewportWidth),
                     workspaceHome: getWorkspaceHome(workspace),
                 },
             );
@@ -60,8 +76,8 @@ export default function CanvasController({
                 // Start close to home, then settle into it. This makes entering a
                 // workspace feel like arriving at a place instead of a camera jump.
                 camera.setInitialPosition({
-                    x: window.innerWidth / 2 - renderCenter.x * zoom + 54,
-                    y: window.innerHeight / 2 - renderCenter.y * zoom + 36,
+                    x: viewportWidth / 2 - renderCenter.x * zoom + 54,
+                    y: viewportHeight / 2 - renderCenter.y * zoom + 36,
                     zoom,
                 });
 
@@ -69,8 +85,8 @@ export default function CanvasController({
                     camera.centerOn(
                         renderCenter,
                         {
-                            width: window.innerWidth,
-                            height: window.innerHeight,
+                            width: viewportWidth,
+                            height: viewportHeight,
                         },
                         { zoom },
                     );
@@ -82,14 +98,29 @@ export default function CanvasController({
             camera.centerOn(
                 renderCenter,
                 {
-                    width: window.innerWidth,
-                    height: window.innerHeight,
+                    width: viewportWidth,
+                    height: viewportHeight,
                 },
                 { zoom, animate: true },
             );
         },
         [artifacts, camera, workspace],
     );
+
+    const handleAddAtCenter = useCallback(() => {
+        if (!onAdd || !workspace) return;
+        const viewport = document.querySelector<HTMLElement>(".nook-viewport");
+        if (!viewport) {
+            onAdd(getWorkspaceHome(workspace));
+            return;
+        }
+        const rect = viewport.getBoundingClientRect();
+        const worldPos = camera.screenToWorld(
+            { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+            rect,
+        );
+        onAdd(fromRenderPosition(worldPos));
+    }, [camera, onAdd, workspace]);
 
     useEffect(() => {
         if (!workspace || !isReady || focusedWorkspaceId.current === workspace.id) return;
@@ -142,5 +173,28 @@ export default function CanvasController({
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [frameWorkspace, isReady, workspace]);
 
-    return null;
+    if (!workspace || !isReady) {
+        return null;
+    }
+
+    return (
+        <div className="nook-canvas-actions" role="group" aria-label="Canvas controls">
+            <button
+                type="button"
+                className="nook-canvas-actions__btn"
+                onClick={() => frameWorkspace(true)}
+            >
+                Fit
+            </button>
+            {onAdd && (
+                <button
+                    type="button"
+                    className="nook-canvas-actions__btn nook-canvas-actions__btn--primary"
+                    onClick={handleAddAtCenter}
+                >
+                    Add
+                </button>
+            )}
+        </div>
+    );
 }
